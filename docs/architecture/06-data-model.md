@@ -63,7 +63,7 @@ erDiagram
         int version_number
         jsonb config "instructions, model, enabled tools, identity policy"
         text state "DRAFT | PUBLISHED | RETIRED"
-        uuid created_by_user_id
+        uuid created_by_user_id "nullable"
         timestamptz published_at "nullable"
     }
     chatbot_channels {
@@ -105,7 +105,7 @@ erDiagram
 
 Key constraints:
 
-- `chatbot_versions`: unique `(chatbot_id, version_number)`; at most one `PUBLISHED` per chatbot.
+- `chatbot_versions`: unique `(chatbot_id, version_number)`; at most one `PUBLISHED` and one `DRAFT` per chatbot (partial unique indexes). Publishing retires the previous `PUBLISHED` version. `created_by_user_id` is nullable: management commands run without a user.
 - `chatbot_channels`: unique `(type, external_account_id)` and unique `public_key`. Every incoming message resolves channel → chatbot → workspace through this table.
 - `chatbot_api_keys.key_hash`: unique. Issued keys are hashed because we only verify them; they cannot be shown again.
 - Usage against `plan_limits` is counted from `chatbots`, `chatbot_channels`, `messages`, and `tool_definitions`.

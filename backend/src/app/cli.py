@@ -13,6 +13,8 @@ import sys
 from collections.abc import Callable, Coroutine, Sequence
 from typing import Any
 
+from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
+from app.chatbot import cli as chatbot_cli
 from app.modules.workspaces import cli as workspaces_cli
 from app.shared.errors import AppError
 
@@ -24,6 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(required=True, dest="command")
 
     workspaces_cli.register(subparsers)
+    chatbot_cli.register(subparsers)
 
     return parser
 

@@ -146,5 +146,5 @@ Rules (from ADR-0006):
 1. Create the folder under `modules/` (platform) or `microapps/` (product).
 2. Add only the files it needs from the anatomy above.
 3. Register its router in `main.py` and its commands, if any, in `cli.py`.
-4. Import its models in `migrations/env.py`, then `uv run alembic revision --autogenerate -m "..."`.
+4. Import its `models.py` in `app/models.py`, then `uv run alembic revision --autogenerate -m "..."`.
 5. Add tests under `tests/` mirroring the folder, including a cross-workspace access test.

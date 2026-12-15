@@ -6,10 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-# Import every module's models here so autogenerate sees their tables.
-import app.modules.identity.models
-import app.modules.plans.models
-import app.modules.workspaces.models  # noqa: F401
+import app.models  # noqa: F401  (loads every table so autogenerate sees them)
 from app.config import get_settings
 from app.shared.database import Base
 

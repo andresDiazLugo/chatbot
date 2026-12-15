@@ -41,6 +41,10 @@ class SlugAlreadyTakenError(AppError):
     code = "workspace_slug_taken"
 
 
+class WorkspaceNotFoundError(AppError):
+    code = "workspace_not_found"
+
+
 class CreateWorkspace(Contract):
     name: str = Field(min_length=1, max_length=120)
     slug: str = Field(pattern=r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
