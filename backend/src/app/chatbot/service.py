@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.chatbot import registry
 from app.chatbot.config import ChatbotConfig
 from app.chatbot.contract import (
     AddWhatsAppChannel,
@@ -22,6 +23,7 @@ from app.chatbot.contract import (
     CreateChatbot,
     NoDraftToPublishError,
     ResolvedChannel,
+    UnknownToolsError,
     VersionState,
 )
 from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
@@ -59,6 +61,7 @@ async def create_chatbot(
     data: CreateChatbot,
     created_by_user_id: UUID | None,
 ) -> ChatbotInfo:
+    _check_tools_exist(data.config)
     chatbots = ChatbotRepository(session)
     versions = ChatbotVersionRepository(session)
 
@@ -87,6 +90,7 @@ async def save_draft(
     config: ChatbotConfig,
     created_by_user_id: UUID | None,
 ) -> ChatbotInfo:
+    _check_tools_exist(config)
     chatbot = await _get_locked(session, workspace_id, chatbot_id)
     versions = ChatbotVersionRepository(session)
 
@@ -248,3 +252,9 @@ async def _lock_and_check_limit(
     await lock_workspace_scope(session, workspace_id, limit_key)
     limit = await plans.get_limit(session, workspace.plan_key, limit_key)
     plans.check_within_limit(limit_key, limit, await count(workspace_id))
+
+
+def _check_tools_exist(config: ChatbotConfig) -> None:
+    unknown = registry.get_registry().unknown_tools(config.enabled_tools)
+    if unknown:
+        raise UnknownToolsError(f"Unknown tools: {', '.join(unknown)}")

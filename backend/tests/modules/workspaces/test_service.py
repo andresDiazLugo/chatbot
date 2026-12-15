@@ -61,3 +61,16 @@ async def test_membership_is_not_visible_from_another_workspace(
 
 async def test_unknown_workspace_returns_none(db_session: AsyncSession) -> None:
     assert await contract.get_workspace(db_session, uuid4()) is None
+
+
+async def test_enabled_microapps_are_listed_per_workspace(db_session: AsyncSession) -> None:
+    first = await contract.create_workspace_with_owner(db_session, new_workspace("shop-apps"))
+    second = await contract.create_workspace_with_owner(db_session, new_workspace("shop-noapps"))
+
+    await contract.enable_microapp(db_session, first.workspace.id, "appointments")
+    await contract.enable_microapp(db_session, first.workspace.id, "appointments")  # idempotent
+
+    assert await contract.list_enabled_microapps(db_session, first.workspace.id) == frozenset(
+        {"appointments"}
+    )
+    assert await contract.list_enabled_microapps(db_session, second.workspace.id) == frozenset()

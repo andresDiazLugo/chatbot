@@ -56,6 +56,10 @@ class NoDraftToPublishError(AppError):
     code = "chatbot_no_draft"
 
 
+class UnknownToolsError(AppError):
+    code = "chatbot_unknown_tools"
+
+
 class CreateChatbot(Contract):
     name: str = Field(min_length=1, max_length=120)
     config: ChatbotConfig
@@ -101,7 +105,10 @@ async def create_chatbot(
     data: CreateChatbot,
     created_by_user_id: UUID | None = None,
 ) -> ChatbotInfo:
-    """Create the chatbot with its first draft. Raises ``PlanLimitExceededError``."""
+    """Create the chatbot with its first draft.
+
+    Raises ``UnknownToolsError`` or ``PlanLimitExceededError``.
+    """
     from app.chatbot import service
 
     return await service.create_chatbot(session, workspace_id, data, created_by_user_id)

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity import contract as identity
@@ -17,7 +18,7 @@ from app.modules.workspaces.contract import (
     WorkspaceRole,
     WorkspaceStatus,
 )
-from app.modules.workspaces.models import Workspace, WorkspaceMember
+from app.modules.workspaces.models import Workspace, WorkspaceMember, WorkspaceMicroapp
 
 
 def _to_info(workspace: Workspace) -> WorkspaceInfo:
@@ -98,3 +99,28 @@ async def get_membership(
         role=member.role,
         status=member.status,
     )
+
+
+async def enable_microapp(session: AsyncSession, workspace_id: UUID, microapp_key: str) -> None:
+    statement = insert(WorkspaceMicroapp).values(
+        workspace_id=workspace_id,
+        microapp_key=microapp_key,
+        enabled=True,
+        settings={},
+        enabled_at=datetime.now(UTC),
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[WorkspaceMicroapp.workspace_id, WorkspaceMicroapp.microapp_key],
+            set_={"enabled": True, "enabled_at": statement.excluded.enabled_at},
+        )
+    )
+
+
+async def list_enabled_microapps(session: AsyncSession, workspace_id: UUID) -> frozenset[str]:
+    keys = await session.scalars(
+        select(WorkspaceMicroapp.microapp_key).where(
+            WorkspaceMicroapp.workspace_id == workspace_id, WorkspaceMicroapp.enabled.is_(True)
+        )
+    )
+    return frozenset(keys)

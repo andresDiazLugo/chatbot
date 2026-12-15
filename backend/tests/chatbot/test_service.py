@@ -136,3 +136,29 @@ async def test_unknown_chatbot_is_not_found(db_session: AsyncSession) -> None:
 
     with pytest.raises(ChatbotNotFoundError):
         await contract.publish_draft(db_session, workspace_id, uuid4())
+
+
+async def test_unknown_tools_are_rejected_when_saving(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.chatbot import registry
+    from tests.fakes.microapp import manifest
+
+    fake = registry.ManifestRegistry([manifest("echo")])
+    monkeypatch.setattr(registry, "get_registry", lambda: fake)
+    workspace_id = (await create_workspace(db_session, "bot-tools")).workspace.id
+    unknown = ChatbotConfig(instructions="x", enabled_tools=("echo.say", "billing.charge"))
+
+    with pytest.raises(contract.UnknownToolsError, match=r"billing\.charge"):
+        await contract.create_chatbot(
+            db_session, workspace_id, CreateChatbot(name="Bot", config=unknown)
+        )
+    chatbot = await contract.create_chatbot(
+        db_session,
+        workspace_id,
+        CreateChatbot(
+            name="Bot", config=ChatbotConfig(instructions="x", enabled_tools=("echo.say",))
+        ),
+    )
+    with pytest.raises(contract.UnknownToolsError):
+        await contract.save_draft(db_session, workspace_id, chatbot.id, unknown)

@@ -156,3 +156,4 @@ Rules (from ADR-0006):
 3. Register its router in `main.py` and its commands, if any, in `cli.py`.
 4. Import its `models.py` in `app/models.py`, then `uv run alembic revision --autogenerate -m "..."`.
 5. Add tests under `tests/` mirroring the folder, including a cross-workspace access test.
+6. For a micro-app, write `manifest.py` (`app.chatbot.manifests.Manifest`: tools with typed input and output, channels, minimum identity level, confirmation) and add its `MANIFEST` to `app/microapps/manifests.py`. The chatbot registry picks it up; the chatbot code does not change.

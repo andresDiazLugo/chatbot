@@ -107,3 +107,16 @@ async def get_membership(
     from app.modules.workspaces import service
 
     return await service.get_membership(session, workspace_id, user_id)
+
+
+async def enable_microapp(session: AsyncSession, workspace_id: UUID, microapp_key: str) -> None:
+    """Enable a micro-app for the workspace (idempotent). Callers validate the key."""
+    from app.modules.workspaces import service
+
+    await service.enable_microapp(session, workspace_id, microapp_key)
+
+
+async def list_enabled_microapps(session: AsyncSession, workspace_id: UUID) -> frozenset[str]:
+    from app.modules.workspaces import service
+
+    return await service.list_enabled_microapps(session, workspace_id)
