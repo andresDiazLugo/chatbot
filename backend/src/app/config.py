@@ -6,7 +6,7 @@ A missing or invalid value stops the application before it serves any request.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import HttpUrl, PostgresDsn, SecretStr
+from pydantic import Field, HttpUrl, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,17 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-6-luna"
     llm_base_url: HttpUrl | None = None  # None: OpenAI's default
     llm_timeout_seconds: float = 30.0
+
+    # Brute-force throttles for authentication (docs: backend/README.md).
+    auth_login_account_max_failures: int = Field(5, ge=1)
+    auth_login_account_block_seconds: int = Field(60, ge=1)
+    auth_login_account_max_block_seconds: int = Field(3600, ge=1)
+    auth_login_ip_max_failures: int = Field(30, ge=1)
+    auth_login_ip_window_seconds: int = Field(900, ge=1)
+    auth_login_ip_block_seconds: int = Field(900, ge=1)
+    auth_register_ip_per_hour: int = Field(10, ge=1)
+    auth_forgot_ip_per_hour: int = Field(10, ge=1)
+    auth_forgot_account_per_hour: int = Field(3, ge=1)
 
 
 @lru_cache

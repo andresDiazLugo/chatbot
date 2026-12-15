@@ -96,6 +96,9 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 | `DATABASE_URL` | yes | `postgresql+asyncpg://microhub:microhub@localhost:5433/microhub` |
 | `ENVIRONMENT` | no (default `local`) | `local`, `test`, `staging`, `production` |
 | `LOG_LEVEL` | No | `DEBUG`, `INFO` (default), `WARNING` or `ERROR`. Staging and production log JSON lines; local and test log readable text. |
+| `AUTH_LOGIN_ACCOUNT_MAX_FAILURES`, `AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS`, `AUTH_LOGIN_ACCOUNT_MAX_BLOCK_SECONDS` | no | Login throttle per account: defaults `5`, `60`, `3600`. After the maximum failures the block lasts the block seconds and doubles with each further failure, up to the cap. It resets after 24 hours without failures. |
+| `AUTH_LOGIN_IP_MAX_FAILURES`, `AUTH_LOGIN_IP_WINDOW_SECONDS`, `AUTH_LOGIN_IP_BLOCK_SECONDS` | no | Login throttle per IP: defaults `30`, `900`, `900`. |
+| `AUTH_REGISTER_IP_PER_HOUR`, `AUTH_FORGOT_IP_PER_HOUR`, `AUTH_FORGOT_ACCOUNT_PER_HOUR` | no | Requests per hour for register (per IP) and forgot (per IP, per account): defaults `10`, `10`, `3`. Past the limit the block lasts the rest of the hour. |
 | `WHATSAPP_APP_SECRET` | for WhatsApp | Meta app secret; verifies webhook signatures |
 | `WHATSAPP_VERIFY_TOKEN` | for WhatsApp | any random string, also entered in Meta's webhook setup |
 | `WHATSAPP_ACCESS_TOKEN` | for WhatsApp replies | Cloud API access token |

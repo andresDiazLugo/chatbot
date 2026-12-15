@@ -92,7 +92,7 @@ The login method was also decided: **email and password**, rather than a one-tim
 
 - 12 to 128 characters, counted after Unicode NFKC normalization. The maximum bounds the hashing cost.
 - No composition rules: symbols and uppercase are not required.
-- Rejected if it equals the email or its local part, or appears in a bundled list of common passwords. The builder picks a published list of about 10,000 entries with a compatible license.
+- Rejected if it contains the full email, or its local part when that has 4 or more characters, or appears in a bundled list of common passwords. The list has about 10,000 passwords of 12 to 128 characters from a published list with a compatible license.
 - Every rule failure returns `422` with a specific message. These messages concern the password, never the account.
 
 ### Flows and endpoints (`/auth`, in the `identity` module router)

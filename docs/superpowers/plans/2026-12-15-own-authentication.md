@@ -18,13 +18,13 @@
 - Every command runs inside `backend/`. Each task passes `uv run ruff format . && uv run ruff check .`, `uv run mypy` (strict), `uv run pytest` and `uv run pytest -m integration` before its commit.
 - Commits are Conventional Commits ending with a `Refs #<issue>` line, with no AI attribution. Tests and docs go in the same commit as the behavior.
 - One new dependency only: `argon2-cffi`. No mail library, no Redis.
-- Passwords: 12 to 128 characters after NFKC normalization; no composition rules; reject the email, its local part, and common passwords.
+- Passwords: 12 to 128 characters after NFKC normalization; no composition rules; reject a password that contains the full email, or its local part when that has 4 or more characters, and common passwords.
 - Argon2id with `argon2-cffi` `PasswordHasher()` defaults; rehash on login when `check_needs_rehash` is true.
 - Tokens: `secrets.token_urlsafe(32)` with prefix `mhs_` (session) or `mht_` (one-time); store only SHA-256 hex.
 - Session lifetime: 14 days idle, 60 days absolute; `last_seen_at` written at most every 5 minutes.
 - One-time tokens: email verification valid 24 hours, password reset valid 30 minutes. Issuing one invalidates the user's earlier unused tokens of the same purpose.
 - Throttles:
-  - per account: 5 failures, then a block of 1 minute that doubles up to 1 hour; it resets on success or after 24 hours without failures;
+  - per account: 5 failures, then a block of 1 minute that doubles up to 1 hour; it resets on success or after 24 hours without failures (counted from the last failure);
   - per IP: 30 failures in 15 minutes block the IP for 15 minutes;
   - `register` and `forgot`: 10 per hour per IP; `forgot` also 3 per hour per account.
 - Cookie:
@@ -113,7 +113,7 @@ Expected: the upgrade fails with the `RuntimeError` message above. Drop the data
 ### Task 2: Password and token primitives
 
 **Files:**
-- Create: `src/app/modules/identity/passwords.py`, `src/app/modules/identity/tokens.py`, and `src/app/modules/identity/data/common_passwords.txt`, a published list of about 10,000 entries. Record its source and license in a header comment, or in a `README` next to it if the format does not allow comments.
+- Create: `src/app/modules/identity/passwords.py`, `src/app/modules/identity/tokens.py`, and `src/app/modules/identity/data/common_passwords.txt`, a published list of about 10,000 passwords of 12 to 128 characters. Record its source and license in a header comment, or in a `README` next to it if the format does not allow comments.
 - Modify: `pyproject.toml` (`uv add argon2-cffi`)
 - Test: `tests/modules/identity/test_passwords.py`, `tests/modules/identity/test_tokens.py`
 
@@ -163,9 +163,9 @@ def test_two_issued_tokens_differ(): ...
 
 **Interfaces:**
 - Produces:
-  - `class ThrottlePolicy(NamedTuple)`, with fields:
+  - `ThrottlePolicy`, a frozen dataclass, with fields:
     - `max_failures: int`, `window: timedelta`, `block: timedelta`;
-    - `doubling: bool`, `max_block: timedelta`, `reset_after: timedelta`.
+    - `doubling: bool`, `max_block: timedelta`, `sliding: bool`, `until_window_end: bool`.
   - `policies(settings: Settings) -> dict[ThrottleScope, ThrottlePolicy]`, where `ThrottleScope = Literal["login-account", "login-ip", "register-ip", "forgot-ip", "forgot-account"]`.
   - `throttle_key(scope: ThrottleScope, value: str) -> str`. For scopes ending in `-account`, the value is SHA-256 hex of the normalized email.
   - `async blocked_until(session, key: str, now: datetime) -> datetime | None`.
@@ -175,9 +175,9 @@ def test_two_issued_tokens_differ(): ...
   - `auth_login_account_max_failures=5`, `auth_login_account_block_seconds=60`, `auth_login_account_max_block_seconds=3600`;
   - `auth_login_ip_max_failures=30`, `auth_login_ip_window_seconds=900`, `auth_login_ip_block_seconds=900`;
   - `auth_register_ip_per_hour=10`, `auth_forgot_ip_per_hour=10`, `auth_forgot_account_per_hour=3`.
-- **Counting rule:** the window restarts when `now - window_started_at > window`. For the account policy, the window is 24 hours, which is also its `reset_after`.
+- **Counting rule:** the window restarts when `now - window_started_at > window`. With `sliding` (the account policy, window 24 hours) it restarts when `now - updated_at > window`, that is, 24 hours after the last failure.
   - **Doubling** (account): once failures reach the maximum, the block is `block * 2 ** (failures - max_failures)`, capped at `max_block`.
-  - **Not doubling** (IP and the per-hour limits): when the count in the window reaches the maximum, the block is `block`, or the rest of the hour for the per-hour limits.
+  - **Not doubling** (IP and the per-hour limits): when the count in the window reaches the maximum, the block is `block`, or, with `until_window_end` (the per-hour limits), until the window ends.
 
 - [ ] **Step 1: Write the failing tests** (integration; pass explicit `now` values)
 
