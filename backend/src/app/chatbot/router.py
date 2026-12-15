@@ -11,7 +11,9 @@ from enum import StrEnum
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.chatbot.responder import ReplyContext, Responder
+from app.chatbot.responder import Reply, ReplyContext, Responder
+from app.modules.executions import contract as executions
+from app.modules.executions.contract import ExecutionRoute
 from app.modules.workspaces import contract as workspaces
 from app.shared.contracts import Contract
 
@@ -116,11 +118,21 @@ class DeterministicResponder:
     def __init__(self, fallback: Responder) -> None:
         self._fallback = fallback
 
-    async def respond(self, session: AsyncSession, context: ReplyContext) -> str | None:
+    async def respond(self, session: AsyncSession, context: ReplyContext) -> Reply:
         decision = classify(context.text)
+        await executions.record_event(
+            session,
+            context.workspace_id,
+            context.execution_id,
+            "router.classification.completed",
+            {"route": decision.route.value, "command": decision.command},
+        )
         if decision.route is Route.AGENT:
             return await self._fallback.respond(session, context)
         workspace = await workspaces.get_workspace(session, context.workspace_id)
         if workspace is None:
             raise workspaces.WorkspaceNotFoundError(f"Workspace not found: {context.workspace_id}")
-        return deterministic_reply(decision, workspace.locale, workspace.name)
+        return Reply(
+            text=deterministic_reply(decision, workspace.locale, workspace.name),
+            route=ExecutionRoute.DETERMINISTIC,
+        )

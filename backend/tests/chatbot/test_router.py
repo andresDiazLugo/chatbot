@@ -1,13 +1,15 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.chatbot.responder import ReplyContext
+from app.chatbot.responder import Reply, ReplyContext
 from app.chatbot.router import (
     DeterministicResponder,
     Route,
     classify,
     deterministic_reply,
 )
+from app.modules.executions import contract as executions
+from app.modules.executions.contract import ExecutionRoute
 from tests.factories import create_workspace
 
 
@@ -85,9 +87,9 @@ class RecordingFallback:
     def __init__(self) -> None:
         self.calls = 0
 
-    async def respond(self, session: AsyncSession, context: ReplyContext) -> str | None:
+    async def respond(self, session: AsyncSession, context: ReplyContext) -> Reply:
         self.calls += 1
-        return "from the agent"
+        return Reply(text="from the agent", route=ExecutionRoute.GRAPH)
 
 
 @pytest.mark.integration
@@ -97,6 +99,7 @@ async def test_responder_answers_greetings_itself_and_delegates_the_rest(
     workspace = (await create_workspace(db_session, "router-ws")).workspace
     fallback = RecordingFallback()
     responder = DeterministicResponder(fallback)
+    execution_id = await executions.start_execution(db_session, workspace.id, None, None)
 
     def context(text: str) -> ReplyContext:
         return ReplyContext(
@@ -104,13 +107,20 @@ async def test_responder_answers_greetings_itself_and_delegates_the_rest(
             chatbot_id=workspace.id,
             conversation_id=workspace.id,
             contact_id=workspace.id,
+            execution_id=execution_id,
             text=text,
         )
 
     greeting = await responder.respond(db_session, context("Hola"))
     delegated = await responder.respond(db_session, context("quiero un turno"))
 
-    assert greeting is not None
-    assert greeting.startswith("¡Hola! Soy el asistente de router-ws")
-    assert delegated == "from the agent"
+    assert greeting.text is not None
+    assert greeting.text.startswith("¡Hola! Soy el asistente de router-ws")
+    assert greeting.route is ExecutionRoute.DETERMINISTIC
+    assert delegated.text == "from the agent"
     assert fallback.calls == 1
+    events = await executions.list_events(db_session, workspace.id, execution_id)
+    assert [(e.event_type, e.payload) for e in events] == [
+        ("router.classification.completed", {"route": "GREETING", "command": None}),
+        ("router.classification.completed", {"route": "AGENT", "command": None}),
+    ]

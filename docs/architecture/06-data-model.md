@@ -237,12 +237,13 @@ erDiagram
         uuid workspace_id FK
         uuid conversation_id "nullable, by id"
         uuid trigger_message_id "nullable, by id"
-        text route "DETERMINISTIC | GRAPH"
+        text route "DETERMINISTIC | GRAPH, nullable until finished"
         text status "RUNNING | SUCCEEDED | FAILED"
         text model "nullable"
         int input_tokens
         int output_tokens
         bigint cost_micro_usd
+        int last_sequence_number "event counter, incremented atomically"
         timestamptz started_at
         timestamptz finished_at
     }
@@ -275,7 +276,7 @@ Key constraints:
 
 - `messages`: unique `(channel_id, provider_message_id)`. WhatsApp retries webhooks; a duplicate delivery hits the constraint and is ignored instead of being answered twice. Messages are ordered by `position`, because timestamps can tie within one transaction.
 - `conversations`: at most one non-`CLOSED` conversation per `(workspace_id, channel_id, external_id)` (partial unique index). A closed conversation is never reopened; the next message opens a new one. A `party_type` column (`USER | CONTACT`) is added when workspace users talk to chatbots; until then the party is a contact.
-- `execution_events`: unique `(execution_id, sequence_number)`. The inspector resumes from the last sequence it saw.
+- `execution_events`: unique `(execution_id, sequence_number)`. The inspector resumes from the last sequence it saw. Numbers come from `executions.last_sequence_number` (`UPDATE ... RETURNING`), so concurrent writers never collide. Payloads pass through `shared/redaction.py` before they are stored.
 - `notifications.idempotency_key` (e.g. `appointment:<id>:reminder:24h`): rescheduling or a retry never sends the same reminder twice.
 - `executions` token and cost columns are the base for per-workspace usage metering.
 

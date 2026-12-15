@@ -5,6 +5,7 @@ Two steps, so a webhook can acknowledge quickly:
 1. ``receive``: resolve the channel, find or create the contact, store the message.
    The caller commits.
 2. ``deliver_reply``: ask the responder, store the reply, send it, record the outcome.
+   Every reply attempt is an execution, with its route, usage, and events.
 """
 
 from uuid import UUID
@@ -14,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.chatbot import contract as chatbots
 from app.chatbot.contract import ChannelType
 from app.chatbot.outbound import MessageSender, MessageSendError
-from app.chatbot.responder import ReplyContext, Responder
+from app.chatbot.responder import Reply, ReplyContext, Responder
 from app.modules.contacts import contract as contacts
 from app.modules.conversations import contract as conversations
+from app.modules.executions import contract as executions
+from app.modules.executions.contract import ExecutionStatus, FinishExecution
 from app.shared.contracts import Contract
 
 # How each channel vouches for the sender's identity.
@@ -42,6 +45,7 @@ class PendingReply(Contract):
     workspace_id: UUID
     chatbot_id: UUID
     conversation_id: UUID
+    message_id: UUID  # the received message this reply answers
     channel_account_id: str
     recipient_id: str
     contact: contacts.ContactInfo
@@ -84,6 +88,7 @@ async def receive(session: AsyncSession, message: InboundMessage) -> PendingRepl
         workspace_id=channel.workspace_id,
         chatbot_id=channel.chatbot_id,
         conversation_id=stored.conversation_id,
+        message_id=stored.message_id,
         channel_account_id=message.account_id,
         recipient_id=message.sender_id,
         contact=contact,
@@ -94,35 +99,92 @@ async def receive(session: AsyncSession, message: InboundMessage) -> PendingRepl
 async def deliver_reply(
     session: AsyncSession, pending: PendingReply, responder: Responder, sender: MessageSender
 ) -> conversations.MessageInfo | None:
-    """Reply to a received message. Commits before sending, so every attempt is on record.
+    """Reply to a received message, traced as an execution.
 
-    Raises ``MessageSendError`` after recording the reply as ``FAILED``.
+    Commits before sending, so every attempt is on record. A responder or send failure
+    finishes the execution as ``FAILED`` and is raised (a failed send also marks the
+    reply ``FAILED``).
     """
-    text = await responder.respond(
-        session,
-        ReplyContext(
-            workspace_id=pending.workspace_id,
-            chatbot_id=pending.chatbot_id,
-            conversation_id=pending.conversation_id,
-            contact_id=pending.contact.id,
-            text=pending.text,
-        ),
+    workspace_id = pending.workspace_id
+    execution_id = await executions.start_execution(
+        session, workspace_id, pending.conversation_id, pending.message_id
     )
-    if text is None:
+    await session.commit()
+
+    try:
+        reply = await responder.respond(
+            session,
+            ReplyContext(
+                workspace_id=workspace_id,
+                chatbot_id=pending.chatbot_id,
+                conversation_id=pending.conversation_id,
+                contact_id=pending.contact.id,
+                execution_id=execution_id,
+                text=pending.text,
+            ),
+        )
+    except Exception as error:
+        await session.rollback()
+        await executions.record_event(
+            session,
+            workspace_id,
+            execution_id,
+            "responder.failed",
+            {"error_type": type(error).__name__},
+        )
+        await _finish(session, workspace_id, execution_id, ExecutionStatus.FAILED, None)
+        raise
+
+    if reply.text is None:
+        await _finish(session, workspace_id, execution_id, ExecutionStatus.SUCCEEDED, reply)
         return None
 
-    reply = await conversations.record_outbound_message(
-        session, pending.workspace_id, pending.conversation_id, conversations.TextContent(text=text)
+    message = await conversations.record_outbound_message(
+        session, workspace_id, pending.conversation_id, conversations.TextContent(text=reply.text)
     )
     await session.commit()
     try:
-        provider_id = await sender.send_text(pending.channel_account_id, pending.recipient_id, text)
-    except MessageSendError:
-        await conversations.mark_message_failed(session, pending.workspace_id, reply.id)
-        await session.commit()
+        provider_id = await sender.send_text(
+            pending.channel_account_id, pending.recipient_id, reply.text
+        )
+    except MessageSendError as error:
+        await conversations.mark_message_failed(session, workspace_id, message.id)
+        await executions.record_event(
+            session,
+            workspace_id,
+            execution_id,
+            "message.send_failed",
+            {"message_id": str(message.id), "error_code": error.code},
+        )
+        await _finish(session, workspace_id, execution_id, ExecutionStatus.FAILED, reply)
         raise
-    sent = await conversations.mark_message_sent(
-        session, pending.workspace_id, reply.id, provider_id
+
+    sent = await conversations.mark_message_sent(session, workspace_id, message.id, provider_id)
+    await executions.record_event(
+        session, workspace_id, execution_id, "message.sent", {"message_id": str(message.id)}
     )
-    await session.commit()
+    await _finish(session, workspace_id, execution_id, ExecutionStatus.SUCCEEDED, reply)
     return sent
+
+
+async def _finish(
+    session: AsyncSession,
+    workspace_id: UUID,
+    execution_id: UUID,
+    status: ExecutionStatus,
+    reply: Reply | None,
+) -> None:
+    finish = (
+        FinishExecution(status=status)
+        if reply is None
+        else FinishExecution(
+            status=status,
+            route=reply.route,
+            model=reply.model,
+            input_tokens=reply.input_tokens,
+            output_tokens=reply.output_tokens,
+            cost_micro_usd=reply.cost_micro_usd,
+        )
+    )
+    await executions.finish_execution(session, workspace_id, execution_id, finish)
+    await session.commit()
