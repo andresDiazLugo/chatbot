@@ -79,14 +79,14 @@ async def test_editing_a_published_chatbot_keeps_serving_the_published_config(
     assert await contract.get_published_config(db_session, workspace_id, chatbot.id) == config()
 
 
-async def test_saving_twice_updates_the_same_draft(db_session: AsyncSession) -> None:
+async def test_saving_twice_publishes_the_latest_save(db_session: AsyncSession) -> None:
     workspace_id = (await create_workspace(db_session, "bot-twice")).workspace.id
     chatbot = await new_chatbot(db_session, workspace_id)
 
     await contract.save_draft(db_session, workspace_id, chatbot.id, config("First"))
     saved = await contract.save_draft(db_session, workspace_id, chatbot.id, config("Second"))
 
-    assert saved.draft_version == 1
+    assert saved.draft_version == 3  # v1 at creation, one new version per save
     await contract.publish_draft(db_session, workspace_id, chatbot.id)
     assert await contract.get_published_config(db_session, workspace_id, chatbot.id) == config(
         "Second"

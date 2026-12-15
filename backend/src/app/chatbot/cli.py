@@ -27,6 +27,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     publish.add_argument("--chatbot-id", required=True, type=UUID)
     publish.set_defaults(handler=publish_chatbot)
 
+    versions = subparsers.add_parser(
+        "list-chatbot-versions", help="List a chatbot's kept versions, newest first"
+    )
+    versions.add_argument("--workspace-id", required=True, type=UUID)
+    versions.add_argument("--chatbot-id", required=True, type=UUID)
+    versions.set_defaults(handler=list_versions)
+
+    restore = subparsers.add_parser(
+        "restore-chatbot-version", help="Copy an old version into a new draft"
+    )
+    restore.add_argument("--workspace-id", required=True, type=UUID)
+    restore.add_argument("--chatbot-id", required=True, type=UUID)
+    restore.add_argument("--version", required=True, type=int)
+    restore.set_defaults(handler=restore_version)
+
     whatsapp = subparsers.add_parser(
         "add-whatsapp-channel", help="Publish a chatbot on a WhatsApp Cloud API number"
     )
@@ -73,6 +88,30 @@ async def publish_chatbot(args: argparse.Namespace) -> str:
         chatbot = await contract.publish_draft(session, args.workspace_id, args.chatbot_id)
         await session.commit()
     return _describe(chatbot)
+
+
+async def list_versions(args: argparse.Namespace) -> str:
+    async with get_session_factory()() as session:
+        versions = await contract.list_versions(session, args.workspace_id, args.chatbot_id)
+    lines = []
+    for version in versions:
+        preview = " ".join(version.config.instructions.split())
+        if len(preview) > 60:
+            preview = preview[:57] + "..."
+        lines.append(
+            f"v{version.version_number:<3} {version.state:<9} "
+            f"{version.created_at:%Y-%m-%d %H:%M}  {preview}"
+        )
+    return "\n".join(lines)
+
+
+async def restore_version(args: argparse.Namespace) -> str:
+    async with get_session_factory()() as session:
+        chatbot = await contract.restore_version(
+            session, args.workspace_id, args.chatbot_id, args.version
+        )
+        await session.commit()
+    return _describe(chatbot) + f" (restored from v{args.version}; publish it to use it)"
 
 
 def _describe_channel(channel: contract.ChannelInfo) -> str:

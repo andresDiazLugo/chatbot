@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.chatbot import registry
 from app.chatbot.config import ChatbotConfig
 from app.chatbot.contract import (
+    MAX_VERSIONS_PER_CHATBOT,
     AddWhatsAppChannel,
     ChannelAlreadyRegisteredError,
     ChannelInfo,
@@ -20,10 +21,12 @@ from app.chatbot.contract import (
     ChatbotInfo,
     ChatbotNotFoundError,
     ChatbotStatus,
+    ChatbotVersionNotFoundError,
     CreateChatbot,
     NoDraftToPublishError,
     ResolvedChannel,
     UnknownToolsError,
+    VersionInfo,
     VersionState,
 )
 from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
@@ -95,22 +98,57 @@ async def save_draft(
     versions = ChatbotVersionRepository(session)
 
     draft = await versions.get_in_state(workspace_id, chatbot_id, VersionState.DRAFT)
-    if draft is None:
-        await versions.add(
-            ChatbotVersion(
-                workspace_id=workspace_id,
-                chatbot_id=chatbot_id,
-                version_number=await versions.next_version_number(workspace_id, chatbot_id),
-                config=config.model_dump(mode="json"),
-                state=VersionState.DRAFT,
-                created_by_user_id=created_by_user_id,
-            )
+    if draft is not None:
+        draft.state = VersionState.RETIRED  # kept as history
+        await session.flush()  # free the one-draft slot before taking it
+    await versions.add(
+        ChatbotVersion(
+            workspace_id=workspace_id,
+            chatbot_id=chatbot_id,
+            version_number=await versions.next_version_number(workspace_id, chatbot_id),
+            config=config.model_dump(mode="json"),
+            state=VersionState.DRAFT,
+            created_by_user_id=created_by_user_id,
         )
-    else:
-        draft.config = config.model_dump(mode="json")
-        draft.created_by_user_id = created_by_user_id
-        await session.flush()
+    )
+    await versions.delete_oldest_retired(workspace_id, chatbot_id, MAX_VERSIONS_PER_CHATBOT)
     return await _to_info(versions, chatbot)
+
+
+async def list_versions(
+    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID
+) -> list[VersionInfo]:
+    if await ChatbotRepository(session).get(workspace_id, chatbot_id) is None:
+        raise ChatbotNotFoundError(f"Chatbot not found: {chatbot_id}")
+    versions = await ChatbotVersionRepository(session).list_newest_first(workspace_id, chatbot_id)
+    return [
+        VersionInfo(
+            version_number=v.version_number,
+            state=v.state,
+            config=ChatbotConfig.model_validate_json(json.dumps(v.config)),
+            created_by_user_id=v.created_by_user_id,
+            created_at=v.created_at,
+            published_at=v.published_at,
+        )
+        for v in versions
+    ]
+
+
+async def restore_version(
+    session: AsyncSession,
+    workspace_id: UUID,
+    chatbot_id: UUID,
+    version_number: int,
+    created_by_user_id: UUID | None,
+) -> ChatbotInfo:
+    await _get_locked(session, workspace_id, chatbot_id)
+    old = await ChatbotVersionRepository(session).get_number(
+        workspace_id, chatbot_id, version_number
+    )
+    if old is None:
+        raise ChatbotVersionNotFoundError(f"Chatbot {chatbot_id} has no version {version_number}")
+    config = ChatbotConfig.model_validate_json(json.dumps(old.config))
+    return await save_draft(session, workspace_id, chatbot_id, config, created_by_user_id)
 
 
 async def publish_draft(session: AsyncSession, workspace_id: UUID, chatbot_id: UUID) -> ChatbotInfo:

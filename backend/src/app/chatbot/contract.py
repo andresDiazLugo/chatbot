@@ -5,6 +5,7 @@ against the published version. The functions delegate to ``service``; it is impo
 inside each function because ``service`` itself uses the types defined here.
 """
 
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -26,7 +27,10 @@ class ChatbotStatus(StrEnum):
 class VersionState(StrEnum):
     DRAFT = "DRAFT"
     PUBLISHED = "PUBLISHED"
-    RETIRED = "RETIRED"
+    RETIRED = "RETIRED"  # history: a replaced draft or a previously published version
+
+
+MAX_VERSIONS_PER_CHATBOT = 10  # older RETIRED versions are deleted first
 
 
 class ChannelType(StrEnum):
@@ -60,6 +64,10 @@ class UnknownToolsError(AppError):
     code = "chatbot_unknown_tools"
 
 
+class ChatbotVersionNotFoundError(AppError):
+    code = "chatbot_version_not_found"
+
+
 class CreateChatbot(Contract):
     name: str = Field(min_length=1, max_length=120)
     config: ChatbotConfig
@@ -72,6 +80,15 @@ class ChatbotInfo(Contract):
     status: ChatbotStatus
     published_version: int | None
     draft_version: int | None
+
+
+class VersionInfo(Contract):
+    version_number: int
+    state: VersionState
+    config: ChatbotConfig
+    created_by_user_id: UUID | None
+    created_at: datetime
+    published_at: datetime | None
 
 
 class AddWhatsAppChannel(Contract):
@@ -121,10 +138,37 @@ async def save_draft(
     config: ChatbotConfig,
     created_by_user_id: UUID | None = None,
 ) -> ChatbotInfo:
-    """Replace the draft's configuration, or start a new draft after a publish."""
+    """Save a new draft version. The previous draft, if any, is kept as history."""
     from app.chatbot import service
 
     return await service.save_draft(session, workspace_id, chatbot_id, config, created_by_user_id)
+
+
+async def list_versions(
+    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID
+) -> list[VersionInfo]:
+    """The chatbot's kept versions, newest first. Raises ``ChatbotNotFoundError``."""
+    from app.chatbot import service
+
+    return await service.list_versions(session, workspace_id, chatbot_id)
+
+
+async def restore_version(
+    session: AsyncSession,
+    workspace_id: UUID,
+    chatbot_id: UUID,
+    version_number: int,
+    created_by_user_id: UUID | None = None,
+) -> ChatbotInfo:
+    """Copy an old version's configuration into a new draft; publish it to use it.
+
+    Raises ``ChatbotNotFoundError``, ``ChatbotVersionNotFoundError`` or ``UnknownToolsError``.
+    """
+    from app.chatbot import service
+
+    return await service.restore_version(
+        session, workspace_id, chatbot_id, version_number, created_by_user_id
+    )
 
 
 async def publish_draft(session: AsyncSession, workspace_id: UUID, chatbot_id: UUID) -> ChatbotInfo:

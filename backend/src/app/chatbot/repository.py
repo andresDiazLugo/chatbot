@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.chatbot.contract import ChannelStatus, ChannelType, ChatbotStatus, VersionState
 from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
@@ -42,6 +42,40 @@ class ChatbotVersionRepository(BaseRepository[ChatbotVersion]):
                 ChatbotVersion.state == state,
             )
         )
+
+    async def list_newest_first(self, workspace_id: UUID, chatbot_id: UUID) -> list[ChatbotVersion]:
+        rows = await self.session.scalars(
+            select(ChatbotVersion)
+            .where(
+                ChatbotVersion.workspace_id == workspace_id, ChatbotVersion.chatbot_id == chatbot_id
+            )
+            .order_by(ChatbotVersion.version_number.desc())
+        )
+        return list(rows)
+
+    async def get_number(
+        self, workspace_id: UUID, chatbot_id: UUID, version_number: int
+    ) -> ChatbotVersion | None:
+        return await self.session.scalar(
+            select(ChatbotVersion).where(
+                ChatbotVersion.workspace_id == workspace_id,
+                ChatbotVersion.chatbot_id == chatbot_id,
+                ChatbotVersion.version_number == version_number,
+            )
+        )
+
+    async def delete_oldest_retired(self, workspace_id: UUID, chatbot_id: UUID, keep: int) -> None:
+        """Delete the oldest RETIRED versions until the chatbot has at most ``keep``."""
+        versions = await self.list_newest_first(workspace_id, chatbot_id)
+        excess = len(versions) - keep
+        retired = [v.id for v in reversed(versions) if v.state is VersionState.RETIRED]
+        if excess > 0 and retired:
+            await self.session.execute(
+                delete(ChatbotVersion).where(
+                    ChatbotVersion.workspace_id == workspace_id,
+                    ChatbotVersion.id.in_(retired[:excess]),
+                )
+            )
 
     async def next_version_number(self, workspace_id: UUID, chatbot_id: UUID) -> int:
         latest = await self.session.scalar(

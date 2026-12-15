@@ -28,6 +28,8 @@ uv run python -m app.cli create-workspace \
 uv run python -m app.cli --help   # every command
 ```
 
+Chatbot configuration lives in the database (`chatbot_versions`); the JSON file is only how the command receives it. Every save creates a new version and keeps the previous one, up to 10 versions per chatbot (the oldest retired ones are deleted first). `list-chatbot-versions` shows them, and `restore-chatbot-version --version N` copies one into a new draft; publish it to use it.
+
 Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 
 ### Environment variables
