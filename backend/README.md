@@ -88,8 +88,10 @@ class RecordIncome(Contract):
     amount: Decimal
     source: str
 
+
 class IncomeRecorded(Contract):
     income_id: UUID
+
 
 async def record_income(session: AsyncSession, data: RecordIncome) -> IncomeRecorded: ...
 ```
@@ -101,6 +103,7 @@ async def record_income(session: AsyncSession, data: RecordIncome) -> IncomeReco
 class AppointmentCompleted(DomainEvent):
     appointment_id: UUID
     amount: Decimal
+
 
 # microapps/finance subscribes to it; appointments never knows finance exists.
 ```
