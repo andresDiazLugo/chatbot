@@ -6,6 +6,8 @@ Alembic import this file to load every model up front. Add each new ``models.py`
 """
 
 import app.chatbot.models
+import app.modules.contacts.models
+import app.modules.conversations.models
 import app.modules.identity.models
 import app.modules.plans.models
 import app.modules.workspaces.models  # noqa: F401

@@ -212,7 +212,7 @@ erDiagram
         uuid channel_id "chatbot_channels.id, by id"
         text channel
         text external_id "who is on the other side"
-        text party_type "USER | CONTACT"
+        uuid contact_id "nullable, by id"
         uuid party_id "users.id or contacts.id, by id"
         text status "ACTIVE | WAITING_FOR_AGENT | HUMAN | CLOSED"
         uuid assigned_user_id "nullable, human handling it"
@@ -223,6 +223,8 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid conversation_id FK
+        bigint position "identity: insertion order"
+        uuid channel_id "copied from the conversation"
         text direction "INBOUND | OUTBOUND"
         text author_type "PARTY | ASSISTANT | MEMBER | SYSTEM"
         jsonb content "text, buttons, list, media reference"
@@ -271,7 +273,8 @@ erDiagram
 
 Key constraints:
 
-- `messages`: unique `(channel, provider_message_id)`. WhatsApp retries webhooks; a duplicate delivery hits the constraint and is ignored instead of being answered twice.
+- `messages`: unique `(channel_id, provider_message_id)`. WhatsApp retries webhooks; a duplicate delivery hits the constraint and is ignored instead of being answered twice. Messages are ordered by `position`, because timestamps can tie within one transaction.
+- `conversations`: at most one non-`CLOSED` conversation per `(workspace_id, channel_id, external_id)` (partial unique index). A closed conversation is never reopened; the next message opens a new one. A `party_type` column (`USER | CONTACT`) is added when workspace users talk to chatbots; until then the party is a contact.
 - `execution_events`: unique `(execution_id, sequence_number)`. The inspector resumes from the last sequence it saw.
 - `notifications.idempotency_key` (e.g. `appointment:<id>:reminder:24h`): rescheduling or a retry never sends the same reminder twice.
 - `executions` token and cost columns are the base for per-workspace usage metering.
