@@ -1,0 +1,19 @@
+# Local development services. Production hosting is decided separately.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: microhub
+      POSTGRES_PASSWORD: microhub  # local development only
+      POSTGRES_DB: microhub
+    ports:
+      - "5433:5432"  # 5433 on the host to avoid clashing with a local PostgreSQL
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U microhub -d microhub"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

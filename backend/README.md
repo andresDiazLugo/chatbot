@@ -1,0 +1,131 @@
+# Backend
+
+FastAPI + PostgreSQL modular monolith. Architecture: [ADR-0006](../docs/decisions/0006-modular-monolith-without-layers.md). Tooling: [ADR-0007](../docs/decisions/0007-backend-tooling.md).
+
+## Run it
+
+Requirements: [`uv`](https://docs.astral.sh/uv/) and Docker.
+
+```bash
+docker compose up -d postgres        # from the repository root; listens on localhost:5433
+cd backend
+uv sync
+export DATABASE_URL=postgresql+asyncpg://microhub:microhub@localhost:5433/microhub
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
+```
+
+Open <http://localhost:8000/docs> for the generated OpenAPI documentation.
+
+### Environment variables
+
+| Variable | Required | Example |
+|---|---|---|
+| `DATABASE_URL` | yes | `postgresql+asyncpg://microhub:microhub@localhost:5433/microhub` |
+| `ENVIRONMENT` | no (default `local`) | `local`, `test`, `staging`, `production` |
+
+They can also go in `backend/.env` (ignored by Git).
+
+## Checks
+
+```bash
+uv run ruff format .          # format
+uv run ruff check .           # lint
+uv run mypy                   # strict type check
+uv run pytest                 # unit tests (no database needed)
+uv run pytest -m integration  # tests that need the Docker database
+```
+
+All of them must pass before a change is done.
+
+## How the code is organized
+
+```text
+src/app/
+├── main.py       # the map: every router is registered here
+├── config.py     # settings, validated at startup
+├── shared/       # building blocks with no business logic; anyone can import them
+├── chatbot/      # product core (pilot step 1): chatbots, channels, router, agents
+├── modules/      # platform: auth, workspaces, connectors, notifications, system
+└── microapps/    # product: appointments, finance, ...
+```
+
+Each module lives in one folder and owns its data:
+
+```text
+<module>/
+├── router.py       # HTTP endpoints
+├── schemas.py      # HTTP request/response models
+├── service.py      # business logic
+├── repository.py   # queries (extends shared.repository.BaseRepository)
+├── models.py       # tables (extend shared.database.WorkspaceOwnedModel)
+├── contract.py     # PUBLIC: what other modules may call
+├── events.py       # PUBLIC: what this module announces
+└── manifest.py     # PUBLIC, micro-apps only: tools and agent offered to the chatbot
+```
+
+### How data flows through a request
+
+```text
+HTTP request
+  -> router.py      validates input with a schema, gets a DB session
+  -> service.py     applies the business rules
+  -> repository.py  reads/writes this module's tables, always filtered by workspace
+  <- service.py     returns a typed result, may publish events
+<- router.py        returns a typed response schema
+```
+
+### How modules talk to each other
+
+Two ways, both typed:
+
+**1. Contract: "I need something from you now."**
+
+```python
+# microapps/finance/contract.py
+class RecordIncome(Contract):
+    workspace_id: UUID
+    amount: Decimal
+    source: str
+
+class IncomeRecorded(Contract):
+    income_id: UUID
+
+async def record_income(session: AsyncSession, data: RecordIncome) -> IncomeRecorded: ...
+```
+
+**2. Event: "This happened; whoever cares can react."**
+
+```python
+# microapps/appointments/events.py
+class AppointmentCompleted(DomainEvent):
+    appointment_id: UUID
+    amount: Decimal
+
+# microapps/finance subscribes to it; appointments never knows finance exists.
+```
+
+Rules (from ADR-0006):
+
+- Never import another module's `router`, `service`, `repository`, or `models`.
+- Platform modules (`modules/`) never import micro-apps (`microapps/`).
+- The chatbot (`chatbot/`) reads micro-apps only through their `manifest.py`.
+- No joins or ORM relationships across modules; reference other modules' records by ID.
+- `shared/` contains no business logic.
+
+## Building blocks in `shared/`
+
+| File | What it gives you |
+|---|---|
+| `contracts.py` | `Contract`: strict, immutable Pydantic base (rejects unknown fields, no type coercion) |
+| `events.py` | `DomainEvent` and the in-process `EventBus` (not durable yet; see the module docstring) |
+| `database.py` | `Base`, `WorkspaceOwnedModel` (`id` + `workspace_id`), `get_session` dependency |
+| `repository.py` | `BaseRepository[Model]` with workspace-scoped `get` and `add` |
+
+## Adding a module
+
+1. Create the folder under `modules/` (platform) or `microapps/` (product).
+2. Add only the files it needs from the anatomy above.
+3. Register its router in `main.py`.
+4. Import its models in `migrations/env.py`, then `uv run alembic revision --autogenerate -m "..."`.
+5. Add tests under `tests/` mirroring the folder, including a cross-workspace access test.

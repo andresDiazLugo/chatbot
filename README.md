@@ -1,0 +1,56 @@
+# MicroHub (working name)
+
+A chatbot platform with micro-apps. In the spirit of ManyChat, but more capable: each chatbot is orchestrated by AI agents and can actually do things (book appointments, record income, call the tenant's own APIs).
+
+## The idea
+
+A **tenant** (a company with several departments, a professional, or an individual) creates **chatbots**, gives them instructions, chooses which micro-apps and tools each one can use, and publishes them where their customers are:
+
+- **Messaging channels** such as WhatsApp.
+- **An embeddable web chat**: one script tag on any website.
+- **An API**, for tenants who build their own interface.
+
+Inside, each chatbot works like a building full of offices. Each office has one job: one handles appointments, another finances, another sales, another HR. You don't walk around looking for the right office: you talk to the **receptionist** (the chatbot's supervisor agent), who understands what you need and takes you to the office that can solve it.
+
+- "Compare my expenses this month with last month" goes to **finance**.
+- "Book an interview with Ana tomorrow at 10 and send her a Meet link" goes to **appointments**, which uses the Google Calendar **connector**.
+
+Offices also work together without knowing each other's internals. When a barber completes an appointment, the appointments office announces it; if finance is enabled, it records the income.
+
+Tenants can also plug in their own systems: a barber with his own API registers it once and its operations become tools the chatbot can use.
+
+Each user can have several **workspaces** (a company, a business, a personal space), each with its own data, members, chatbots, and enabled micro-apps. Plans limit how many chatbots, channels, and messages a workspace has.
+
+## Pilot scope
+
+Two developers as the only users, in four steps ([roadmap](docs/roadmap.md)):
+
+1. Chatbot core + WhatsApp, on a number owned by the team.
+2. Appointments and finance micro-apps.
+3. Embeddable web chat (and the API channel).
+4. Dynamic HTTP tools for the tenant's own APIs.
+
+## Stack
+
+| Part | Technology |
+|---|---|
+| Backend | Python 3.13, FastAPI, SQLAlchemy (async), Alembic |
+| Orchestration | LangGraph: per chatbot, a supervisor agent plus one specialist agent per micro-app |
+| Database | PostgreSQL (also job queue and events, no Redis) |
+| User app | Flutter (decided by the frontend developer) |
+| Admin dashboard | React (decided by the frontend developer) |
+
+Everything is open source and free to self-host.
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| [`backend/`](backend/README.md) | API, modules, micro-apps. **Start here.** |
+| `user-app/`, `admin-app/` | Frontend applications (not created yet) |
+| [`docs/architecture/`](docs/architecture/00-overview.md) | Architecture, one topic per file |
+| [`docs/decisions/`](docs/decisions/README.md) | Decisions (ADRs) and open questions |
+| [`docs/roadmap.md`](docs/roadmap.md) | Milestones |
+| [`AGENTS.md`](AGENTS.md) | Rules for contributors and AI coding agents |
+
+Status: architecture baseline and backend skeleton.
