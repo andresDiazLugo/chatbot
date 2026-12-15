@@ -10,7 +10,7 @@ Build in vertical slices. Each step ends with something the two of us can use en
 - [x] Architecture: modular monolith without layers ([ADR-0006](decisions/0006-modular-monolith-without-layers.md)).
 - [x] Backend tooling ([ADR-0007](decisions/0007-backend-tooling.md)).
 - [x] Product core: the chatbot platform ([ADR-0008](decisions/0008-chatbot-platform-core.md)).
-- [ ] Pilot hosting (open; see the [decisions register](decisions/README.md)).
+- [ ] MVP hosting (open; see the [decisions register](decisions/README.md)).
 - [ ] Identity provider, when the first login screen is needed ([ADR-0003](decisions/0003-identity-provider.md)).
 
 ## Milestone 1: runnable backend skeleton
@@ -24,7 +24,7 @@ Build in vertical slices. Each step ends with something the two of us can use en
 - [ ] Structured logging with redaction.
 - [ ] CI: lint, type check, tests.
 
-## Pilot
+## MVP
 
 Two developers as the only users. Chatbots are configured through the backend API (OpenAPI docs) or seed data until the dashboard exists; the frontend developer builds the user app and dashboard in parallel.
 
@@ -74,7 +74,7 @@ Outcome: we register an external test API as a tool and the chatbot uses it.
 - Identity-level and confirmation checks before execution.
 - Tool executions recorded next to micro-app tools.
 
-## After the pilot
+## After the MVP
 
 - Identity provider, user app (Flutter), and dashboard (React) for tenants.
 - Human handoff and advisor workflow.

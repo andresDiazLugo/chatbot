@@ -33,7 +33,7 @@ backend/
 └── tests/                 # mirrors src/app
 ```
 
-`chatbot/` is created in pilot step 1 and `workers/` (job queue consumers) in step 2.
+`chatbot/` is created in MVP step 1 and `workers/` (job queue consumers) in step 2.
 
 ## Anatomy of a module
 

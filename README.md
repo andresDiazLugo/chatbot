@@ -21,7 +21,7 @@ Tenants can also plug in their own systems: a barber with his own API registers 
 
 Each user can have several **workspaces** (a company, a business, a personal space), each with its own data, members, chatbots, and enabled micro-apps. Plans limit how many chatbots, channels, and messages a workspace has.
 
-## Pilot scope
+## MVP scope
 
 Two developers as the only users, in four steps ([roadmap](docs/roadmap.md)):
 

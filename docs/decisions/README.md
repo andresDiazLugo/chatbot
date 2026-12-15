@@ -9,7 +9,7 @@ Any change to a foundational decision is recorded here as a short Architecture D
 | [0001](0001-fastapi.md) | FastAPI as the HTTP framework | Accepted |
 | [0002](0002-postgres-first-infrastructure.md) | PostgreSQL-first infrastructure | Accepted |
 | [0003](0003-identity-provider.md) | Identity provider | Proposed |
-| [0004](0004-whatsapp-pilot-channel.md) | WhatsApp as the pilot channel | Accepted (pilot) |
+| [0004](0004-whatsapp-mvp-channel.md) | WhatsApp as the MVP channel | Accepted (MVP) |
 | [0005](0005-monorepo.md) | Monorepo | Accepted |
 | [0006](0006-modular-monolith-without-layers.md) | Modular monolith without layers | Accepted |
 | [0007](0007-backend-tooling.md) | Backend tooling | Accepted |
@@ -20,12 +20,12 @@ Any change to a foundational decision is recorded here as a short Architecture D
 | Topic | Current position | What must be decided |
 |---|---|---|
 | Identity provider | Keycloak rejected; Zitadel or Logto candidates | Spike when the first login screen is built ([ADR-0003](0003-identity-provider.md)) |
-| Pilot hosting | Own VPS is busy. Candidates: Supabase free (database) + AWS free plan EC2 (6 months) or Oracle Cloud Always Free (backend). Neon free rejected (no LISTEN/NOTIFY, scale-to-zero) | Where FastAPI, the worker, and PostgreSQL run for the pilot |
+| MVP hosting | Own VPS is busy. Candidates: Supabase free (database) + AWS free plan EC2 (6 months) or Oracle Cloud Always Free (backend). Neon free rejected (no LISTEN/NOTIFY, scale-to-zero) | Where FastAPI, the worker, and PostgreSQL run for the MVP |
 | WhatsApp commercial use | Business bots per tenant; risk lowered by [ADR-0008](0008-chatbot-platform-core.md) | Re-check Meta terms before launch; per-tenant numbers need Meta Tech Provider onboarding |
-| Micro-app manifest format | Decided in principle: `manifest.py` + registry ([ADR-0008](0008-chatbot-platform-core.md)) | Exact fields, defined with the first micro-app in pilot step 2 |
-| Pilot micro-apps | Appointments and finance ([roadmap](../roadmap.md), step 2) | Detailed scope at the start of step 2 |
+| Micro-app manifest format | Decided in principle: `manifest.py` + registry ([ADR-0008](0008-chatbot-platform-core.md)) | Exact fields, defined with the first micro-app in MVP step 2 |
+| MVP micro-apps | Appointments and finance ([roadmap](../roadmap.md), step 2) | Detailed scope at the start of step 2 |
 | Entity-relationship model | Proposed in [06-data-model.md](../architecture/06-data-model.md) | Team review before the first migration; open questions listed there |
-| Configurable tools | Core; simple HTTP tools in pilot step 4 | Multi-step execution plans; MCP compatibility |
+| Configurable tools | Core; simple HTTP tools in MVP step 4 | Multi-step execution plans; MCP compatibility |
 | LLM provider and cost control | Not defined | Provider(s), per-workspace usage metering and budgets |
 | Evaluation | Not defined | Regression evals for prompts and graphs before publishing an assistant version |
 | Privacy and retention | Not defined | Data sent to LLM providers, retention, erasure vs audit logs |

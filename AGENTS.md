@@ -6,7 +6,7 @@ Instructions for AI coding agents and humans working in this repository. Keep th
 
 A multi-tenant **chatbot platform with micro-apps**. Tenants create chatbots and publish them on WhatsApp, an embeddable web chat, or an API. Each chatbot is a LangGraph supervisor that routes requests to micro-apps (appointments, finance, and more) and to the tenant's own APIs registered as tools. See [ADR-0008](docs/decisions/0008-chatbot-platform-core.md).
 
-- Pilot: two developers as the only users, four steps in [docs/roadmap.md](docs/roadmap.md).
+- MVP: two developers as the only users, four steps in [docs/roadmap.md](docs/roadmap.md).
 - Full context: [docs/architecture/00-overview.md](docs/architecture/00-overview.md).
 
 ## Repository map

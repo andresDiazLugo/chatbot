@@ -7,7 +7,7 @@
 
 The Flutter app and the React dashboard need login (OIDC, Authorization Code + PKCE). The provider must be open source and free to self-host. Keycloak was rejected for its operational weight on a two-person team.
 
-WhatsApp users do not log in through the provider: WhatsApp delivers the sender phone number, which is stored as a `ContactIdentity`. For a WhatsApp-only pilot, no identity provider is strictly required yet.
+WhatsApp users do not log in through the provider: WhatsApp delivers the sender phone number, which is stored as a `ContactIdentity`. For a WhatsApp-only MVP, no identity provider is strictly required yet.
 
 ## Candidates
 

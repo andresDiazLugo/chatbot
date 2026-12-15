@@ -60,7 +60,7 @@ Chatbots, channels, messages, and tools per workspace are limited by plan. Limit
 
 ## Consequences
 
-- WhatsApp risk drops: every chatbot is a business bot (support, bookings, sales), the use case Meta's terms keep allowing ([ADR-0004](0004-whatsapp-pilot-channel.md)).
+- WhatsApp risk drops: every chatbot is a business bot (support, bookings, sales), the use case Meta's terms keep allowing ([ADR-0004](0004-whatsapp-mvp-channel.md)).
 - The "micro-app contract" open decision is resolved by the manifest.
 - The web widget needs abuse protection from day one (origins, rate limits, message size limits), because its key is public.
 - Tenant-verified identity requires per-chatbot signing secrets, managed through `SecretVault`.

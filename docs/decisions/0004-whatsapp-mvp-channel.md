@@ -1,11 +1,11 @@
-# ADR-0004: WhatsApp as the pilot channel
+# ADR-0004: WhatsApp as the MVP channel
 
-- Status: Accepted for the pilot; commercial use needs review
+- Status: Accepted for the MVP; commercial use needs review
 - Date: 2026-12-14
 
 ## Context
 
-The pilot must be reachable from a chat users already have. Scope: one WhatsApp Business number owned by the team, used only by the two developers.
+The MVP must be reachable from a chat users already have. Scope: one WhatsApp Business number owned by the team, used only by the two developers.
 
 ## Decision
 

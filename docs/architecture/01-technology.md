@@ -12,15 +12,15 @@
 | Cache / coordination / pub-sub | PostgreSQL first (`LISTEN/NOTIFY`, advisory locks); Redis only when a measured need appears | DECIDED | [ADR-0002](../decisions/0002-postgres-first-infrastructure.md) |
 | ORM / migrations | SQLAlchemy + Alembic | RECOMMENDED | — |
 | Authentication provider | Not Keycloak. Open-source, self-hostable OIDC provider to be selected | OPEN | [ADR-0003](../decisions/0003-identity-provider.md) |
-| Pilot channel | One WhatsApp Business number owned by the team | DECIDED | [ADR-0004](../decisions/0004-whatsapp-pilot-channel.md) |
+| MVP channel | One WhatsApp Business number owned by the team | DECIDED | [ADR-0004](../decisions/0004-whatsapp-mvp-channel.md) |
 | Repository layout | Monorepo: backend, user app, admin dashboard | DECIDED | [ADR-0005](../decisions/0005-monorepo.md) |
 | Frontend user application | Flutter (Web/PWA first, mobile later) | DIRECTION | — |
 | Administrative dashboard | React | DIRECTION | — |
 | API contracts | OpenAPI; generated clients for Dart and TypeScript | RECOMMENDED | — |
-| Deployment | Docker-based; hosting for the pilot still open | OPEN | — |
+| Deployment | Docker-based; hosting for the MVP still open | OPEN | — |
 | Observability | OpenTelemetry plus domain execution events | RECOMMENDED | — |
 
-Constraint for every tooling choice: **open source and free to self-host**. No paid services are required to run the pilot.
+Constraint for every tooling choice: **open source and free to self-host**. No paid services are required to run the MVP.
 
 ### Framework notes
 

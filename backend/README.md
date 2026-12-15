@@ -45,7 +45,7 @@ src/app/
 ├── main.py       # the map: every router is registered here
 ├── config.py     # settings, validated at startup
 ├── shared/       # building blocks with no business logic; anyone can import them
-├── chatbot/      # product core (pilot step 1): chatbots, channels, router, agents
+├── chatbot/      # product core (MVP step 1): chatbots, channels, router, agents
 ├── modules/      # platform: auth, workspaces, connectors, notifications, system
 └── microapps/    # product: appointments, finance, ...
 ```

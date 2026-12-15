@@ -1,6 +1,6 @@
 # Data model
 
-Status: **proposed** for the pilot. Review before the first migration.
+Status: **proposed** for the MVP. Review before the first migration.
 
 This model follows [ADR-0006](../decisions/0006-modular-monolith-without-layers.md): every table belongs to exactly one module, and modules reference each other's records **by ID only**. Real foreign keys exist only inside a module and towards the shared keys `workspaces.id` and `users.id`.
 
@@ -11,7 +11,7 @@ In the diagrams:
 
 ## 1. Ownership map
 
-| Module | Kind | Tables | Pilot |
+| Module | Kind | Tables | MVP |
 |---|---|---|---|
 | `chatbot` | core | `chatbots`, `chatbot_versions`, `chatbot_channels`, `chatbot_api_keys` | yes (step 1) |
 | `identity` | platform | `users`, `user_channel_identities` | yes |
@@ -32,7 +32,7 @@ In the diagrams:
 | `workspaces` | platform | `workspace_invitations` | later |
 | `audit` | platform | `audit_logs` | later |
 
-Pilot steps follow [the roadmap](../roadmap.md): 1 chatbot core + WhatsApp, 2 appointments and finance, 3 web widget, 4 dynamic HTTP tools.
+MVP steps follow [the roadmap](../roadmap.md): 1 chatbot core + WhatsApp, 2 appointments and finance, 3 web widget, 4 dynamic HTTP tools.
 
 `connectors` (the tenant's Google account, OAuth) and `integrations` (the tenant's own APIs registered as tools) are different modules.
 
@@ -552,6 +552,6 @@ Written in the same transaction as the state change that produced the event. A w
 |---|---|
 | How long are anonymous widget contacts kept? | Expire after a configurable period without activity unless they become `DECLARED` or `VERIFIED`. |
 | How does a tenant configure identity verification for the widget? | Per-channel signing secret (HMAC/JWT shared secret in `secrets`) or a JWKS URL in channel settings. |
-| Does the pilot need human handoff tables? | No. The `conversations.status` column is enough until advisors exist. |
+| Does the MVP need human handoff tables? | No. The `conversations.status` column is enough until advisors exist. |
 | What happens to a `CUSTOMER`-mode appointment that is never confirmed? | A per-type policy in `booking_types` settings: keep, cancel, or alert the professional. |
-| Recurring appointments? | Out of the pilot. |
+| Recurring appointments? | Out of the MVP. |

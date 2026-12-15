@@ -5,11 +5,11 @@
 
 ## Context
 
-The original baseline planned PostgreSQL, Redis, a job broker (Taskiq or Celery), and workers from day one. The team is two developers building a pilot used only by themselves. Every extra service adds operation, cost, and failure modes.
+The original baseline planned PostgreSQL, Redis, a job broker (Taskiq or Celery), and workers from day one. The team is two developers building an MVP used only by themselves. Every extra service adds operation, cost, and failure modes.
 
 ## Decision
 
-PostgreSQL is the only stateful service for the pilot:
+PostgreSQL is the only stateful service for the MVP:
 
 - Job queue: a PostgreSQL-backed queue (candidate `procrastinate`; confirm in Milestone 0).
 - Locks: advisory locks / `FOR UPDATE SKIP LOCKED`.

@@ -1,6 +1,6 @@
 # Integrations and secrets
 
-> Dynamic tools are part of the product core ([ADR-0008](../decisions/0008-chatbot-platform-core.md)) and arrive in pilot step 4: simple HTTP tools first, multi-step execution plans later. Tables: [06-data-model.md](06-data-model.md).
+> Dynamic tools are part of the product core ([ADR-0008](../decisions/0008-chatbot-platform-core.md)) and arrive in MVP step 4: simple HTTP tools first, multi-step execution plans later. Tables: [06-data-model.md](06-data-model.md).
 >
 > Two kinds of credentials, two treatments: credentials the runtime must **send** (tenant API keys, bearer tokens, OAuth tokens) are **encrypted**; credentials the platform only **verifies** (API keys we issue to tenants for the `API` channel) are **hashed**.
 
