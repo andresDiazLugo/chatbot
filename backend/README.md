@@ -4,19 +4,69 @@ FastAPI + PostgreSQL modular monolith. Architecture: [ADR-0006](../docs/decision
 
 ## Run it
 
-Requirements: [`uv`](https://docs.astral.sh/uv/) and Docker.
+You need two tools: **Docker** (runs PostgreSQL) and **uv** (installs Python 3.13 and every dependency, uvicorn included). You do not install Python yourself.
+
+### 1. Install the tools (once)
+
+**macOS**
 
 ```bash
-docker compose up -d postgres        # from the repository root; listens on localhost:5433
-cd backend
-uv sync
-uv run python -m app.cli setup       # guided: .env, database, migrations, first workspace
+brew install --cask docker-desktop               # then open Docker Desktop once
+curl -LsSf https://astral.sh/uv/install.sh | sh  # then open a new terminal
+```
+
+**Windows** (PowerShell)
+
+```powershell
+winget install Docker.DockerDesktop              # restart, then open Docker Desktop once
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+**Linux** (Ubuntu or Debian)
+
+```bash
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER                    # log out and back in
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Without Homebrew or winget, use the installers from [Docker](https://docs.docker.com/get-started/get-docker/) and [uv](https://docs.astral.sh/uv/getting-started/installation/). Optional: `cloudflared`, only to receive WhatsApp messages on your machine (`setup` shows how to install it).
+
+### 2. Set up the backend
+
+```bash
+git clone https://github.com/gabrielcopa96/MicroHub-bot.git
+cd MicroHub-bot/backend
+uv sync                                          # first run downloads Python 3.13
+uv run python -m app.cli setup
+```
+
+`setup` is guided. It asks for your operating system (the detected one is the default), then checks each step and stops with the next thing to do when one fails:
+
+| Step | When it fails |
+|---|---|
+| Docker, Docker Compose, Docker running | prints the install or start command for your system |
+| `.env` | offers to create it with local defaults |
+| Settings | names the invalid or missing variable |
+| PostgreSQL reachable | offers to start the container (`docker compose up -d postgres`) |
+| User and password | says the database rejected them |
+| Database exists | offers to create it |
+| Migrations | offers to apply them |
+| Empty database | offers a first workspace and a published chatbot |
+
+It asks before changing anything and can run again at any time. Environment variables override `.env`.
+
+### 3. Start the API
+
+```bash
 uv run uvicorn app.main:app --reload
 ```
 
-`setup` checks each step in order and stops with the next thing to do when one fails: no `.env` (it offers to create one with local defaults), PostgreSQL not reachable, wrong user or password, missing database (it offers to create it), pending migrations (it offers to apply them), and an empty database (it offers a first workspace and a published chatbot). It asks before changing anything and can be run again at any time. Environment variables override `.env`.
+Open <http://localhost:8000/docs> for the generated OpenAPI documentation. Stop it with Ctrl+C; stop PostgreSQL with `docker compose stop postgres` from the repository root.
 
-Open <http://localhost:8000/docs> for the generated OpenAPI documentation.
+### 4. Optional: the AI agent and WhatsApp
+
+Add `OPENAI_API_KEY` to `backend/.env` to turn on the agent; without it, free-text messages get a placeholder reply. For WhatsApp, see [WhatsApp webhook](#whatsapp-webhook) below. Run `setup` again to confirm what is configured.
 
 ### Management commands
 

@@ -1,12 +1,18 @@
 """Guided local setup: ``uv run python -m app.cli setup`` (run it inside ``backend/``).
 
-Checks each prerequisite in order and stops at the first problem with the next step to
-take. It asks before changing anything: creating ``.env``, creating the database,
-applying migrations, and adding a first workspace and chatbot.
+Asks for the operating system, checks the tools the backend needs (with install steps
+for that system), then each prerequisite in order. It stops at the first problem with
+the next step to take, and asks before changing anything: creating ``.env``, starting
+the PostgreSQL container, creating the database, applying migrations, and adding a
+first workspace and chatbot. uv itself cannot be checked here: this command runs on it.
 """
 
 import asyncio
+import platform
 import re
+import shutil
+import subprocess
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -21,6 +27,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.config import Settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+REPOSITORY_DIR = BACKEND_DIR.parent  # where docker-compose.yml lives
+POSTGRES_START_TIMEOUT_SECONDS = 30.0
 
 ENV_TEMPLATE = """\
 # Local settings, created by `uv run python -m app.cli setup`. Never commit this file.
@@ -59,6 +67,77 @@ class TerminalConsole:
         print(line)
 
 
+class Machine(Protocol):
+    def system(self) -> str: ...
+    def which(self, name: str) -> str | None: ...
+    def succeeds(self, args: list[str], cwd: Path | None = None) -> bool: ...
+
+
+class LocalMachine:
+    def system(self) -> str:
+        return platform.system()
+
+    def which(self, name: str) -> str | None:
+        return shutil.which(name)
+
+    def succeeds(self, args: list[str], cwd: Path | None = None) -> bool:
+        try:
+            # Only fixed commands built in this module are run (docker ...).
+            result = subprocess.run(  # noqa: S603
+                args, cwd=cwd, capture_output=True, timeout=120, check=False
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return result.returncode == 0
+
+
+class OperatingSystem(StrEnum):
+    WINDOWS = "windows"
+    MACOS = "macos"
+    LINUX = "linux"
+
+
+_DETECTED = {"Windows": OperatingSystem.WINDOWS, "Darwin": OperatingSystem.MACOS}
+
+# How to fix each missing tool, per operating system.
+_HINTS: dict[str, dict[OperatingSystem, str]] = {
+    "docker": {
+        OperatingSystem.WINDOWS: (
+            "Install Docker Desktop: winget install Docker.DockerDesktop "
+            "(or https://docs.docker.com/desktop/setup/install/windows-install/), then restart"
+        ),
+        OperatingSystem.MACOS: (
+            "Install Docker Desktop: brew install --cask docker-desktop "
+            "(or https://docs.docker.com/desktop/setup/install/mac-install/)"
+        ),
+        OperatingSystem.LINUX: (
+            "Install Docker Engine: https://docs.docker.com/engine/install/ "
+            "(Ubuntu/Debian: curl -fsSL https://get.docker.com | sh)"
+        ),
+    },
+    "compose": {
+        OperatingSystem.WINDOWS: "Update Docker Desktop: it includes Docker Compose",
+        OperatingSystem.MACOS: "Update Docker Desktop: it includes Docker Compose",
+        OperatingSystem.LINUX: (
+            "sudo apt install docker-compose-plugin (or your distribution's package)"
+        ),
+    },
+    "running": {
+        OperatingSystem.WINDOWS: "Open Docker Desktop and wait until it says it is running",
+        OperatingSystem.MACOS: "Open Docker Desktop and wait until it says it is running",
+        OperatingSystem.LINUX: "sudo systemctl start docker (and add yourself to the docker group)",
+    },
+    "cloudflared": {
+        OperatingSystem.WINDOWS: "winget install --id Cloudflare.cloudflared",
+        OperatingSystem.MACOS: "brew install cloudflared",
+        OperatingSystem.LINUX: (
+            "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
+            "downloads/"
+        ),
+    },
+}
+
+
 class DatabaseStatus(StrEnum):
     OK = "OK"
     MISSING = "MISSING"
@@ -81,6 +160,74 @@ def _split(url: str) -> tuple[str, str]:
 
 
 # --- steps --------------------------------------------------------------------------
+
+
+def ask_operating_system(console: Console, machine: Machine) -> OperatingSystem:
+    detected = _DETECTED.get(machine.system(), OperatingSystem.LINUX)
+    while True:
+        answer = console.ask("Operating system (windows, macos, linux)", detected.value)
+        try:
+            return OperatingSystem(answer.lower())
+        except ValueError:
+            console.say(f"✗ {answer!r} is not one of: windows, macos, linux")
+
+
+def check_tools(system: OperatingSystem, console: Console, machine: Machine) -> bool:
+    """Report each tool; ``False`` when a required one is missing."""
+    version = ".".join(map(str, sys.version_info[:3]))
+    console.say(f"✓ uv and Python {version}")
+    ready = True
+
+    def missing(problem: str, hint_key: str) -> None:
+        nonlocal ready
+        ready = False
+        console.say(f"✗ {problem}\n    → {_HINTS[hint_key][system]}")
+
+    if machine.which("docker") is None:
+        missing("Docker is not installed", "docker")
+    else:
+        console.say("✓ Docker")
+        if not machine.succeeds(["docker", "compose", "version"]):
+            missing("Docker Compose is not available", "compose")
+        else:
+            console.say("✓ Docker Compose")
+        if not machine.succeeds(["docker", "info"]):
+            missing("Docker is installed but not running", "running")
+        else:
+            console.say("✓ Docker is running")
+
+    if machine.which("cloudflared") is None:
+        console.say(
+            "· cloudflared is not installed (optional, only to receive WhatsApp locally)\n"
+            f"    → {_HINTS['cloudflared'][system]}"
+        )
+    else:
+        console.say("✓ cloudflared")
+    if not ready:
+        console.say("Install what is missing, then run setup again.")
+    return ready
+
+
+async def start_postgres(console: Console, machine: Machine, url: str) -> DatabaseStatus:
+    console.say("Starting PostgreSQL (docker compose up -d postgres)...")
+    if not machine.succeeds(["docker", "compose", "up", "-d", "postgres"], REPOSITORY_DIR):
+        console.say(
+            "✗ docker compose could not start PostgreSQL. Check: docker compose logs postgres"
+        )
+        return DatabaseStatus.UNREACHABLE
+    waited = 0.0
+    while True:
+        status = await database_status(url)
+        if status is not DatabaseStatus.UNREACHABLE or waited >= POSTGRES_START_TIMEOUT_SECONDS:
+            break
+        await asyncio.sleep(1)
+        waited += 1
+    if status is DatabaseStatus.UNREACHABLE:
+        console.say(
+            f"✗ PostgreSQL did not start in {POSTGRES_START_TIMEOUT_SECONDS:g} seconds. "
+            "Check: docker compose logs postgres"
+        )
+    return status
 
 
 def ensure_env_file(directory: Path, console: Console) -> bool:
@@ -211,8 +358,12 @@ async def create_first_workspace(url: str, console: Console) -> None:
 # --- runner -------------------------------------------------------------------------
 
 
-async def run(directory: Path, console: Console) -> int:
+async def run(directory: Path, console: Console, machine: Machine | None = None) -> int:
     """Run every check in order. Returns the exit code."""
+    machine = machine or LocalMachine()
+    system = ask_operating_system(console, machine)
+    if not check_tools(system, console, machine):
+        return 1
     if not ensure_env_file(directory, console):
         return 1
     settings = load_settings(directory, console)
@@ -224,10 +375,15 @@ async def run(directory: Path, console: Console) -> int:
 
     status = await database_status(url)
     if status is DatabaseStatus.UNREACHABLE:
-        console.say(
-            f"✗ Cannot reach PostgreSQL at {host}. Start it with: docker compose up -d postgres"
-        )
-        return 1
+        if not _yes(console, f"PostgreSQL is not reachable at {host}. Start the container now?"):
+            console.say(
+                f"✗ Cannot reach PostgreSQL at {host}. "
+                "Start it from the repository root with: docker compose up -d postgres"
+            )
+            return 1
+        status = await start_postgres(console, machine, url)
+        if status is DatabaseStatus.UNREACHABLE:
+            return 1
     if status is DatabaseStatus.AUTH_FAILED:
         console.say(f"✗ PostgreSQL at {host} rejected the user or password in DATABASE_URL.")
         return 1

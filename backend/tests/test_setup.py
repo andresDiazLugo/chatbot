@@ -44,6 +44,31 @@ def only_the_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
+class FakeMachine:
+    """A machine with the given tools; commands in ``failing`` fail, others succeed."""
+
+    def __init__(
+        self,
+        system: str = "Darwin",
+        tools: frozenset[str] = frozenset({"docker", "cloudflared"}),
+        failing: frozenset[str] = frozenset(),
+    ) -> None:
+        self._system = system
+        self.tools = tools
+        self.failing = failing
+        self.commands: list[tuple[tuple[str, ...], Path | None]] = []
+
+    def system(self) -> str:
+        return self._system
+
+    def which(self, name: str) -> str | None:
+        return f"/usr/bin/{name}" if name in self.tools else None
+
+    def succeeds(self, args: list[str], cwd: Path | None = None) -> bool:
+        self.commands.append((tuple(args), cwd))
+        return " ".join(args) not in self.failing
+
+
 def env_file(folder: Path, url: str) -> None:
     (folder / ".env").write_text(f"ENVIRONMENT=local\nDATABASE_URL={url}\n")
 
@@ -91,7 +116,100 @@ async def test_invalid_settings_name_the_bad_variable(tmp_path: Path) -> None:
 
 
 async def test_failed_setup_exits_with_an_error(tmp_path: Path) -> None:
-    assert await setup.run(tmp_path, Console("n")) == 1
+    assert await setup.run(tmp_path, Console("", "n"), FakeMachine()) == 1
+
+
+# --- operating system and tools ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("system", "expected"),
+    [
+        ("Darwin", setup.OperatingSystem.MACOS),
+        ("Windows", setup.OperatingSystem.WINDOWS),
+        ("Linux", setup.OperatingSystem.LINUX),
+    ],
+)
+def test_the_detected_system_is_the_default_answer(
+    system: str, expected: setup.OperatingSystem
+) -> None:
+    console = Console("")
+
+    assert setup.ask_operating_system(console, FakeMachine(system)) is expected
+    assert f"[{expected}]" in console.text or expected in console.lines[0]
+
+
+def test_an_unknown_system_is_asked_again() -> None:
+    console = Console("amiga", "linux")
+
+    assert setup.ask_operating_system(console, FakeMachine()) is setup.OperatingSystem.LINUX
+    assert sum(line.startswith("?") for line in console.lines) == 2
+
+
+def test_all_tools_present_pass() -> None:
+    console = Console()
+
+    assert setup.check_tools(setup.OperatingSystem.MACOS, console, FakeMachine())
+    assert "✓ Docker" in console.text
+    assert "✓ Docker is running" in console.text
+
+
+@pytest.mark.parametrize(
+    ("system", "hint"),
+    [
+        (setup.OperatingSystem.WINDOWS, "winget install Docker.DockerDesktop"),
+        (setup.OperatingSystem.MACOS, "brew install --cask docker-desktop"),
+        (setup.OperatingSystem.LINUX, "https://docs.docker.com/engine/install/"),
+    ],
+)
+def test_missing_docker_shows_how_to_install_it_on_that_system(
+    system: setup.OperatingSystem, hint: str
+) -> None:
+    console = Console()
+
+    assert not setup.check_tools(system, console, FakeMachine(tools=frozenset()))
+    assert "✗ Docker is not installed" in console.text
+    assert hint in console.text
+
+
+@pytest.mark.parametrize(
+    ("system", "hint"),
+    [
+        (setup.OperatingSystem.MACOS, "Open Docker Desktop"),
+        (setup.OperatingSystem.LINUX, "sudo systemctl start docker"),
+    ],
+)
+def test_docker_not_running_is_reported(system: setup.OperatingSystem, hint: str) -> None:
+    console = Console()
+    machine = FakeMachine(failing=frozenset({"docker info"}))
+
+    assert not setup.check_tools(system, console, machine)
+    assert hint in console.text
+
+
+def test_missing_compose_is_reported() -> None:
+    console = Console()
+    machine = FakeMachine(failing=frozenset({"docker compose version"}))
+
+    assert not setup.check_tools(setup.OperatingSystem.LINUX, console, machine)
+    assert "docker-compose-plugin" in console.text
+
+
+def test_missing_optional_tools_only_warn() -> None:
+    console = Console()
+
+    assert setup.check_tools(
+        setup.OperatingSystem.WINDOWS, console, FakeMachine(tools=frozenset({"docker"}))
+    )
+    assert "cloudflared" in console.text
+    assert "winget install --id Cloudflare.cloudflared" in console.text
+
+
+async def test_missing_required_tools_stop_before_touching_anything(tmp_path: Path) -> None:
+    console = Console("windows")
+
+    assert await setup.run(tmp_path, console, FakeMachine(tools=frozenset())) == 1
+    assert not (tmp_path / ".env").exists()
 
 
 # --- database ---------------------------------------------------------------------
@@ -124,6 +242,7 @@ async def test_full_setup_on_a_new_database_then_a_second_run_finds_it_ready(
 ) -> None:
     env_file(tmp_path, f"{SERVER}/{database_name}")
     first = Console(
+        "",  # operating system (detected)
         "y",  # create the database
         "y",  # apply migrations
         "y",  # create a first workspace
@@ -135,11 +254,13 @@ async def test_full_setup_on_a_new_database_then_a_second_run_finds_it_ready(
         "",  # instructions (default)
     )
 
-    assert await setup.run(tmp_path, first) == 0
+    assert await setup.run(tmp_path, first, FakeMachine()) == 0
 
-    second = Console()
-    assert await setup.run(tmp_path, second) == 0
-    assert "?" not in "".join(line[0] for line in second.lines)  # nothing left to ask
+    second = Console("")
+    assert await setup.run(tmp_path, second, FakeMachine()) == 0
+    assert [line for line in second.lines if line.startswith("?")] == [
+        "? Operating system (windows, macos, linux)"
+    ]  # nothing else left to ask
     connection = await asyncpg.connect(f"{SERVER.replace('+asyncpg', '')}/{database_name}")
     try:
         assert await connection.fetchval("select slug from workspaces") == "mi-negocio"
@@ -151,7 +272,21 @@ async def test_full_setup_on_a_new_database_then_a_second_run_finds_it_ready(
 @pytest.mark.integration
 async def test_unreachable_server_stops_with_a_hint(tmp_path: Path) -> None:
     env_file(tmp_path, "postgresql+asyncpg://microhub:microhub@127.0.0.1:1/microhub")
-    console = Console()
+    console = Console("", "n")  # do not start the container
 
-    assert await setup.run(tmp_path, console) == 1
+    assert await setup.run(tmp_path, console, FakeMachine()) == 1
     assert "docker compose up -d postgres" in console.text
+
+
+@pytest.mark.integration
+async def test_postgres_can_be_started_from_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(setup, "POSTGRES_START_TIMEOUT_SECONDS", 0.2)
+    env_file(tmp_path, "postgresql+asyncpg://microhub:microhub@127.0.0.1:1/microhub")
+    machine = FakeMachine()
+    console = Console("", "y")
+
+    assert await setup.run(tmp_path, console, machine) == 1  # never became reachable here
+    assert (("docker", "compose", "up", "-d", "postgres"), setup.REPOSITORY_DIR) in machine.commands
+    assert "did not start" in console.text
