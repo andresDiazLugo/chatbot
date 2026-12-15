@@ -17,6 +17,19 @@ uv run uvicorn app.main:app --reload
 
 Open <http://localhost:8000/docs> for the generated OpenAPI documentation.
 
+### Management commands
+
+Until there is authentication, tenants are created from the command line:
+
+```bash
+uv run python -m app.cli create-workspace \
+  --name "Barber Shop" --slug barber-shop \
+  --timezone America/Argentina/Buenos_Aires --owner-name "Gabriel"
+uv run python -m app.cli --help   # every command
+```
+
+Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
+
 ### Environment variables
 
 | Variable | Required | Example |
@@ -33,8 +46,10 @@ uv run ruff format .          # format
 uv run ruff check .           # lint
 uv run mypy                   # strict type check
 uv run pytest                 # unit tests (no database needed)
-uv run pytest -m integration  # tests that need the Docker database
+uv run pytest -m integration  # tests that need the Docker database (run migrations first)
 ```
+
+Integration tests use the `db_session` fixture: everything they write is rolled back.
 
 All of them must pass before a change is done.
 
@@ -122,13 +137,14 @@ Rules (from ADR-0006):
 |---|---|
 | `contracts.py` | `Contract`: strict, immutable Pydantic base (rejects unknown fields, no type coercion) |
 | `events.py` | `DomainEvent` and the in-process `EventBus` (not durable yet; see the module docstring) |
-| `database.py` | `Base`, `WorkspaceOwnedModel` (`id` + `workspace_id`), `get_session` dependency |
+| `database.py` | `Base`, `WorkspaceOwnedModel` (`id` + `workspace_id` with a foreign key to `workspaces`), `str_enum` column type, `get_session` dependency |
 | `repository.py` | `BaseRepository[Model]` with workspace-scoped `get` and `add` |
+| `errors.py` | `AppError`: base for expected business errors, with a stable `code` |
 
 ## Adding a module
 
 1. Create the folder under `modules/` (platform) or `microapps/` (product).
 2. Add only the files it needs from the anatomy above.
-3. Register its router in `main.py`.
+3. Register its router in `main.py` and its commands, if any, in `cli.py`.
 4. Import its models in `migrations/env.py`, then `uv run alembic revision --autogenerate -m "..."`.
 5. Add tests under `tests/` mirroring the folder, including a cross-workspace access test.

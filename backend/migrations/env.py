@@ -6,10 +6,12 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+# Import every module's models here so autogenerate sees their tables.
+import app.modules.identity.models
+import app.modules.plans.models
+import app.modules.workspaces.models  # noqa: F401
 from app.config import get_settings
 from app.shared.database import Base
-
-# Import every module's models here so autogenerate sees their tables.
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
