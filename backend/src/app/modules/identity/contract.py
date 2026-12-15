@@ -4,12 +4,18 @@ The functions delegate to ``service``. It is imported inside each function becau
 ``service`` itself uses the types defined here (a top-level import would be circular).
 """
 
+import re
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from pydantic import Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
 from app.shared.contracts import Contract
+from app.shared.errors import AppError
+from app.shared.mail import Mailer
 
 
 class UserStatus(StrEnum):
@@ -46,6 +52,16 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+_EMAIL = re.compile(r"[^@\s<>,;\"]+@[^@\s<>,;\".]+(\.[^@\s<>,;\".]+)+")
+MAX_EMAIL_LENGTH = 254
+MAX_USER_AGENT_LENGTH = 255
+
+
+def is_valid_email(email: str) -> bool:
+    """Whether ``email`` (already normalized) is safe to use as a mail recipient."""
+    return len(email) <= MAX_EMAIL_LENGTH and _EMAIL.fullmatch(email) is not None
+
+
 class CreateUser(Contract):
     display_name: str
     email: str | None = None
@@ -70,3 +86,173 @@ async def get_user(session: AsyncSession, user_id: UUID) -> UserInfo | None:
     from app.modules.identity import service
 
     return await service.get_user(session, user_id)
+
+
+class RequestMeta(Contract):
+    """Where a request came from. The IP is canonicalized by the flows, not here."""
+
+    ip_address: str | None = None
+    user_agent: str | None = None
+
+    @field_validator("user_agent")
+    @classmethod
+    def _truncate(cls, value: str | None) -> str | None:
+        return value[:MAX_USER_AGENT_LENGTH] if value is not None else None
+
+
+class Register(Contract):
+    email: str
+    password: str = Field(repr=False)
+    display_name: str = Field(min_length=1, max_length=100)
+    locale: str = "es-AR"
+    timezone: str = "America/Argentina/Buenos_Aires"
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        if not is_valid_email(normalize_email(value)):
+            raise ValueError("Not a valid email address")
+        return value
+
+
+class LoginResult(Contract):
+    user: UserInfo
+    session_id: UUID
+    session_token: str = Field(repr=False)  # shown once, to the client that logged in
+    expires_at: datetime
+
+
+class AuthenticatedUser(Contract):
+    user_id: UUID
+    session_id: UUID
+
+
+class SessionInfo(Contract):
+    id: UUID
+    client: SessionClient
+    user_agent: str | None
+    ip_address: str | None
+    created_at: datetime
+    last_seen_at: datetime
+    current: bool
+
+
+class InvalidCredentialsError(AppError):
+    code = "invalid_credentials"
+
+
+class EmailNotVerifiedError(AppError):
+    code = "email_not_verified"
+
+
+class TooManyAttemptsError(AppError):
+    code = "too_many_attempts"
+
+    def __init__(self, message: str, retry_after_seconds: int) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
+
+
+class InvalidOrExpiredTokenError(AppError):
+    code = "invalid_or_expired_token"
+
+
+class SessionNotFoundError(AppError):
+    code = "session_not_found"
+
+
+async def register(
+    session: AsyncSession,
+    mailer: Mailer,
+    data: Register,
+    meta: RequestMeta,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> None:
+    from app.modules.identity import auth
+
+    await auth.register(session, mailer, data, meta, settings, now=now)
+
+
+async def verify_email(session: AsyncSession, token: str, *, now: datetime | None = None) -> None:
+    from app.modules.identity import auth
+
+    await auth.verify_email(session, token, now=now)
+
+
+async def login(
+    session: AsyncSession,
+    mailer: Mailer,
+    email: str,
+    password: str,
+    client: SessionClient,
+    meta: RequestMeta,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> LoginResult:
+    from app.modules.identity import auth
+
+    return await auth.login(session, mailer, email, password, client, meta, settings, now=now)
+
+
+async def authenticate(
+    session: AsyncSession, token: str, settings: Settings, *, now: datetime | None = None
+) -> AuthenticatedUser | None:
+    from app.modules.identity import auth
+
+    return await auth.authenticate(session, token, settings, now=now)
+
+
+async def logout(
+    session: AsyncSession,
+    auth_user: AuthenticatedUser,
+    meta: RequestMeta,
+    *,
+    now: datetime | None = None,
+) -> None:
+    from app.modules.identity import auth
+
+    await auth.logout(session, auth_user, meta, now=now)
+
+
+async def list_sessions(
+    session: AsyncSession, auth_user: AuthenticatedUser, *, now: datetime | None = None
+) -> list[SessionInfo]:
+    from app.modules.identity import auth
+
+    return await auth.list_sessions(session, auth_user, now=now)
+
+
+async def revoke_session(
+    session: AsyncSession,
+    auth_user: AuthenticatedUser,
+    session_id: UUID,
+    meta: RequestMeta,
+    *,
+    now: datetime | None = None,
+) -> None:
+    from app.modules.identity import auth
+
+    await auth.revoke_session(session, auth_user, session_id, meta, now=now)
+
+
+async def revoke_other_sessions(
+    session: AsyncSession,
+    auth_user: AuthenticatedUser,
+    meta: RequestMeta,
+    *,
+    now: datetime | None = None,
+) -> int:
+    from app.modules.identity import auth
+
+    return await auth.revoke_other_sessions(session, auth_user, meta, now=now)
+
+
+async def suspend_user(
+    session: AsyncSession, user_id: UUID, *, now: datetime | None = None
+) -> None:
+    from app.modules.identity import auth
+
+    await auth.suspend_user(session, user_id, now=now)
