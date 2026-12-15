@@ -52,5 +52,6 @@ Everything is open source and free to self-host.
 | [`docs/decisions/`](docs/decisions/README.md) | Decisions (ADRs) and open questions |
 | [`docs/roadmap.md`](docs/roadmap.md) | Milestones |
 | [`AGENTS.md`](AGENTS.md) | Rules for contributors and AI coding agents |
+| [`GIT_POLICY.md`](GIT_POLICY.md) | Issues, branches, commits, pull requests, versions |
 
 Status: architecture baseline and backend skeleton.

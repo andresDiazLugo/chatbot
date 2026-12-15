@@ -45,6 +45,10 @@ Directories are created when work starts on them, not in advance. A more specifi
 - Never commit credentials, real `.env` files, or customer data. Tests use test keys only.
 - Never weaken authorization or tenant isolation to make a test pass.
 
+## Git workflow
+
+Follow [GIT_POLICY.md](GIT_POLICY.md): an issue for every piece of work, one branch and one pull request per issue, short Conventional Commits, squash merge, versions as annotated tags with a GitHub Release. Never push directly to `main`.
+
 ## Tests
 
 Prioritize: domain unit tests, use-case tests, API integration tests, authorization tests, **cross-workspace isolation tests** (including guessed IDs), tool schema validation, secret handling, handoff state transitions, event ordering, and job idempotency.
