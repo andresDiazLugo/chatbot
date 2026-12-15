@@ -17,6 +17,35 @@ class UserStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
 
 
+class SessionClient(StrEnum):
+    WEB = "WEB"
+    MOBILE = "MOBILE"
+
+
+class OneTimeTokenPurpose(StrEnum):
+    VERIFY_EMAIL = "VERIFY_EMAIL"
+    RESET_PASSWORD = "RESET_PASSWORD"  # noqa: S105
+
+
+class AuthEventType(StrEnum):
+    REGISTERED = "REGISTERED"
+    EMAIL_VERIFIED = "EMAIL_VERIFIED"
+    LOGIN_SUCCEEDED = "LOGIN_SUCCEEDED"
+    LOGIN_FAILED = "LOGIN_FAILED"
+    LOGIN_THROTTLED = "LOGIN_THROTTLED"
+    LOGGED_OUT = "LOGGED_OUT"
+    SESSION_REVOKED = "SESSION_REVOKED"
+    PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105
+    PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED"  # noqa: S105
+    PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105
+    EMAIL_SEND_FAILED = "EMAIL_SEND_FAILED"
+
+
+def normalize_email(email: str) -> str:
+    """The stored form of an email: trimmed and lowercased."""
+    return email.strip().lower()
+
+
 class CreateUser(Contract):
     display_name: str
     email: str | None = None

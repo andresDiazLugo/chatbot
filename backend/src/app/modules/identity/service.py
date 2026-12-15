@@ -4,7 +4,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.contract import CreateUser, UserInfo, UserStatus
+from app.modules.identity.contract import CreateUser, UserInfo, UserStatus, normalize_email
 from app.modules.identity.models import User
 
 
@@ -17,7 +17,7 @@ def _to_info(user: User) -> UserInfo:
 async def create_user(session: AsyncSession, data: CreateUser) -> UserInfo:
     user = User(
         display_name=data.display_name,
-        email=data.email,
+        email=normalize_email(data.email) if data.email is not None else None,
         locale=data.locale,
         timezone=data.timezone,
         status=UserStatus.ACTIVE,
