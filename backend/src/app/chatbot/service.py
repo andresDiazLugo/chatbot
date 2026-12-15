@@ -1,27 +1,41 @@
-"""Chatbot configuration business logic: drafts, publishing, and plan limits."""
+"""Chatbot core business logic: drafts, publishing, channels, and plan limits."""
 
 import json
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chatbot.config import ChatbotConfig
 from app.chatbot.contract import (
+    AddWhatsAppChannel,
+    ChannelAlreadyRegisteredError,
+    ChannelInfo,
+    ChannelNotFoundError,
+    ChannelStatus,
+    ChannelType,
     ChatbotInfo,
     ChatbotNotFoundError,
     ChatbotStatus,
     CreateChatbot,
     NoDraftToPublishError,
+    ResolvedChannel,
     VersionState,
 )
-from app.chatbot.models import Chatbot, ChatbotVersion
-from app.chatbot.repository import ChatbotRepository, ChatbotVersionRepository
+from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
+from app.chatbot.repository import (
+    ChatbotChannelRepository,
+    ChatbotRepository,
+    ChatbotVersionRepository,
+)
 from app.modules.plans import contract as plans
 from app.modules.workspaces import contract as workspaces
 from app.shared.locks import lock_workspace_scope
 
 CHATBOTS_LIMIT = "chatbots"
+CHANNELS_LIMIT = "channels"
 
 
 async def _to_info(versions: ChatbotVersionRepository, chatbot: Chatbot) -> ChatbotInfo:
@@ -45,17 +59,10 @@ async def create_chatbot(
     data: CreateChatbot,
     created_by_user_id: UUID | None,
 ) -> ChatbotInfo:
-    workspace = await workspaces.get_workspace(session, workspace_id)
-    if workspace is None:
-        raise workspaces.WorkspaceNotFoundError(f"Workspace not found: {workspace_id}")
-
     chatbots = ChatbotRepository(session)
     versions = ChatbotVersionRepository(session)
 
-    # Serialize creations in this workspace so two requests cannot both pass the limit.
-    await lock_workspace_scope(session, workspace_id, CHATBOTS_LIMIT)
-    limit = await plans.get_limit(session, workspace.plan_key, CHATBOTS_LIMIT)
-    plans.check_within_limit(CHATBOTS_LIMIT, limit, await chatbots.count_not_archived(workspace_id))
+    await _lock_and_check_limit(session, workspace_id, CHATBOTS_LIMIT, chatbots.count_not_archived)
 
     chatbot = await chatbots.add(
         Chatbot(workspace_id=workspace_id, name=data.name, status=ChatbotStatus.DRAFT)
@@ -150,3 +157,94 @@ async def _get_locked(session: AsyncSession, workspace_id: UUID, chatbot_id: UUI
     if chatbot is None:
         raise ChatbotNotFoundError(f"Chatbot not found: {chatbot_id}")
     return chatbot
+
+
+async def add_whatsapp_channel(
+    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, data: AddWhatsAppChannel
+) -> ChannelInfo:
+    if await ChatbotRepository(session).get(workspace_id, chatbot_id) is None:
+        raise ChatbotNotFoundError(f"Chatbot not found: {chatbot_id}")
+
+    channels = ChatbotChannelRepository(session)
+    await _lock_and_check_limit(session, workspace_id, CHANNELS_LIMIT, channels.count_active)
+
+    # Checked across workspaces: a phone number belongs to one tenant. The message does
+    # not say which workspace has it.
+    if await channels.find_by_account(ChannelType.WHATSAPP, data.phone_number_id) is not None:
+        raise ChannelAlreadyRegisteredError(
+            f"WhatsApp number {data.phone_number_id} is already registered"
+        )
+
+    channel = ChatbotChannel(
+        workspace_id=workspace_id,
+        chatbot_id=chatbot_id,
+        type=ChannelType.WHATSAPP,
+        external_account_id=data.phone_number_id,
+        settings={
+            "display_phone_number": data.display_phone_number,
+            "business_account_id": data.business_account_id,
+        },
+        status=ChannelStatus.ACTIVE,
+    )
+    try:
+        async with session.begin_nested():  # a concurrent registration hits the constraint
+            await channels.add(channel)
+    except IntegrityError as error:
+        raise ChannelAlreadyRegisteredError(
+            f"WhatsApp number {data.phone_number_id} is already registered"
+        ) from error
+    return _channel_info(channel)
+
+
+async def disable_channel(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> ChannelInfo:
+    channel = await ChatbotChannelRepository(session).get(workspace_id, channel_id)
+    if channel is None:
+        raise ChannelNotFoundError(f"Channel not found: {channel_id}")
+    channel.status = ChannelStatus.DISABLED
+    await session.flush()
+    return _channel_info(channel)
+
+
+async def resolve_channel(
+    session: AsyncSession, channel_type: ChannelType, external_account_id: str
+) -> ResolvedChannel | None:
+    channel = await ChatbotChannelRepository(session).find_by_account(
+        channel_type, external_account_id
+    )
+    if channel is None or channel.status is not ChannelStatus.ACTIVE:
+        return None
+    return ResolvedChannel(
+        channel_id=channel.id, chatbot_id=channel.chatbot_id, workspace_id=channel.workspace_id
+    )
+
+
+def _channel_info(channel: ChatbotChannel) -> ChannelInfo:
+    return ChannelInfo(
+        id=channel.id,
+        workspace_id=channel.workspace_id,
+        chatbot_id=channel.chatbot_id,
+        type=channel.type,
+        external_account_id=channel.external_account_id,
+        status=channel.status,
+    )
+
+
+async def _lock_and_check_limit(
+    session: AsyncSession,
+    workspace_id: UUID,
+    limit_key: str,
+    count: Callable[[UUID], Awaitable[int]],
+) -> None:
+    """Raise if the workspace is at its plan limit for ``limit_key``.
+
+    Holds a workspace lock until the transaction ends, so two concurrent creations
+    cannot both pass the check.
+    """
+    workspace = await workspaces.get_workspace(session, workspace_id)
+    if workspace is None:
+        raise workspaces.WorkspaceNotFoundError(f"Workspace not found: {workspace_id}")
+    await lock_workspace_scope(session, workspace_id, limit_key)
+    limit = await plans.get_limit(session, workspace.plan_key, limit_key)
+    plans.check_within_limit(limit_key, limit, await count(workspace_id))

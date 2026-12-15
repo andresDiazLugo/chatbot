@@ -4,8 +4,8 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
-from app.chatbot.contract import ChatbotStatus, VersionState
-from app.chatbot.models import Chatbot, ChatbotVersion
+from app.chatbot.contract import ChannelStatus, ChannelType, ChatbotStatus, VersionState
+from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
 from app.shared.repository import BaseRepository
 
 
@@ -51,3 +51,29 @@ class ChatbotVersionRepository(BaseRepository[ChatbotVersion]):
             )
         )
         return (latest or 0) + 1
+
+
+class ChatbotChannelRepository(BaseRepository[ChatbotChannel]):
+    model = ChatbotChannel
+
+    async def count_active(self, workspace_id: UUID) -> int:
+        count = await self.session.scalar(
+            select(func.count())
+            .select_from(ChatbotChannel)
+            .where(
+                ChatbotChannel.workspace_id == workspace_id,
+                ChatbotChannel.status == ChannelStatus.ACTIVE,
+            )
+        )
+        return count or 0
+
+    async def find_by_account(
+        self, channel_type: ChannelType, external_account_id: str
+    ) -> ChatbotChannel | None:
+        """Not scoped to a workspace on purpose: see ``contract.resolve_channel``."""
+        return await self.session.scalar(
+            select(ChatbotChannel).where(
+                ChatbotChannel.type == channel_type,
+                ChatbotChannel.external_account_id == external_account_id,
+            )
+        )

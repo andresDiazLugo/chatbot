@@ -1,4 +1,4 @@
-"""Public contract of the chatbot core: create, edit, publish, and read chatbots.
+"""Public contract of the chatbot core: chatbots, their versions, and their channels.
 
 A chatbot is edited as a draft and published as a version; conversations always run
 against the published version. The functions delegate to ``service``; it is imported
@@ -29,6 +29,25 @@ class VersionState(StrEnum):
     RETIRED = "RETIRED"
 
 
+class ChannelType(StrEnum):
+    API = "API"
+    WHATSAPP = "WHATSAPP"
+    WEB_WIDGET = "WEB_WIDGET"
+
+
+class ChannelStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+
+class ChannelNotFoundError(AppError):
+    code = "channel_not_found"
+
+
+class ChannelAlreadyRegisteredError(AppError):
+    code = "channel_already_registered"
+
+
 class ChatbotNotFoundError(AppError):
     code = "chatbot_not_found"
 
@@ -49,6 +68,31 @@ class ChatbotInfo(Contract):
     status: ChatbotStatus
     published_version: int | None
     draft_version: int | None
+
+
+class AddWhatsAppChannel(Contract):
+    """A WhatsApp Cloud API phone number, as Meta identifies it in webhooks."""
+
+    phone_number_id: str = Field(pattern=r"^[0-9]{1,32}$")
+    display_phone_number: str = Field(min_length=1, max_length=32)
+    business_account_id: str = Field(pattern=r"^[0-9]{1,32}$")
+
+
+class ChannelInfo(Contract):
+    id: UUID
+    workspace_id: UUID
+    chatbot_id: UUID
+    type: ChannelType
+    external_account_id: str | None
+    status: ChannelStatus
+
+
+class ResolvedChannel(Contract):
+    """Where an incoming message belongs. Everything after resolution is scoped to it."""
+
+    channel_id: UUID
+    chatbot_id: UUID
+    workspace_id: UUID
 
 
 async def create_chatbot(
@@ -98,3 +142,34 @@ async def get_published_config(
     from app.chatbot import service
 
     return await service.get_published_config(session, workspace_id, chatbot_id)
+
+
+async def add_whatsapp_channel(
+    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, data: AddWhatsAppChannel
+) -> ChannelInfo:
+    """Raises ``ChatbotNotFoundError``, ``ChannelAlreadyRegisteredError``, or
+    ``PlanLimitExceededError``."""
+    from app.chatbot import service
+
+    return await service.add_whatsapp_channel(session, workspace_id, chatbot_id, data)
+
+
+async def disable_channel(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> ChannelInfo:
+    from app.chatbot import service
+
+    return await service.disable_channel(session, workspace_id, channel_id)
+
+
+async def resolve_channel(
+    session: AsyncSession, channel_type: ChannelType, external_account_id: str
+) -> ResolvedChannel | None:
+    """Find the active channel an incoming message was sent to, or ``None``.
+
+    The only lookup that is not scoped to a workspace: it is how the workspace of an
+    incoming message is found. Unknown and disabled channels both return ``None``.
+    """
+    from app.chatbot import service
+
+    return await service.resolve_channel(session, channel_type, external_account_id)
