@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     whatsapp_access_token: SecretStr | None = None
     whatsapp_graph_url: HttpUrl = HttpUrl("https://graph.facebook.com/v26.0")
 
+    # Language model (ADR-0009). Without a key, the agent path answers with a placeholder.
+    openai_api_key: SecretStr | None = None
+    llm_model: str = "gpt-6-luna"
+    llm_base_url: HttpUrl | None = None  # None: OpenAI's default
+    llm_timeout_seconds: float = 30.0
+
 
 @lru_cache
 def get_settings() -> Settings:

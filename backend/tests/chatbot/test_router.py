@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.chatbot.contract import ChannelType
 from app.chatbot.responder import Reply, ReplyContext
 from app.chatbot.router import (
     DeterministicResponder,
@@ -8,6 +9,7 @@ from app.chatbot.router import (
     classify,
     deterministic_reply,
 )
+from app.modules.contacts.contract import IdentityLevel
 from app.modules.executions import contract as executions
 from app.modules.executions.contract import ExecutionRoute
 from tests.factories import create_workspace
@@ -108,6 +110,8 @@ async def test_responder_answers_greetings_itself_and_delegates_the_rest(
             conversation_id=workspace.id,
             contact_id=workspace.id,
             execution_id=execution_id,
+            channel=ChannelType.WHATSAPP,
+            identity_level=IdentityLevel.ANONYMOUS,
             text=text,
         )
 

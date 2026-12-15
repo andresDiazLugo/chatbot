@@ -14,6 +14,7 @@ Any change to a foundational decision is recorded here as a short Architecture D
 | [0006](0006-modular-monolith-without-layers.md) | Modular monolith without layers | Accepted |
 | [0007](0007-backend-tooling.md) | Backend tooling | Accepted |
 | [0008](0008-chatbot-platform-core.md) | The chatbot is the product core | Accepted |
+| [0009](0009-llm-provider.md) | OpenAI as the LLM provider | Accepted |
 
 ## Open decisions register
 
@@ -26,7 +27,7 @@ Any change to a foundational decision is recorded here as a short Architecture D
 | MVP micro-apps | Appointments and finance ([roadmap](../roadmap.md), step 2) | Detailed scope at the start of step 2 |
 | Entity-relationship model | Proposed in [06-data-model.md](../architecture/06-data-model.md) | Team review before the first migration; open questions listed there |
 | Configurable tools | Core; simple HTTP tools in MVP step 4 | Multi-step execution plans; MCP compatibility |
-| LLM provider and cost control | Not defined | Provider(s), per-workspace usage metering and budgets |
+| LLM cost control | Provider decided: OpenAI, `gpt-6-luna` ([ADR-0009](0009-llm-provider.md)); usage recorded per execution | Per-workspace budgets and limits |
 | Evaluation | Not defined | Regression evals for prompts and graphs before publishing an assistant version |
 | Privacy and retention | Not defined | Data sent to LLM providers, retention, erasure vs audit logs |
 | Workspace ownership | Owner role proposed | Ownership transfer, deletion, and recovery rules |

@@ -34,9 +34,10 @@ router = APIRouter(prefix="/webhooks/whatsapp", tags=["whatsapp"])
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def get_responder() -> Responder:
-    # The agent path answers with a placeholder until the supervisor (issue #15) exists.
-    return DeterministicResponder(fallback=PlaceholderResponder())
+def get_responder(request: Request) -> Responder:
+    # The agent path uses the supervisor, or a placeholder when no model is configured.
+    supervisor: Responder | None = getattr(request.app.state, "supervisor", None)
+    return DeterministicResponder(fallback=supervisor or PlaceholderResponder())
 
 
 def _not_configured() -> HTTPException:

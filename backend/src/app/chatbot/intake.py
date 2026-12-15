@@ -46,6 +46,7 @@ class PendingReply(Contract):
     chatbot_id: UUID
     conversation_id: UUID
     message_id: UUID  # the received message this reply answers
+    channel: ChannelType
     channel_account_id: str
     recipient_id: str
     contact: contacts.ContactInfo
@@ -89,6 +90,7 @@ async def receive(session: AsyncSession, message: InboundMessage) -> PendingRepl
         chatbot_id=channel.chatbot_id,
         conversation_id=stored.conversation_id,
         message_id=stored.message_id,
+        channel=message.channel_type,
         channel_account_id=message.account_id,
         recipient_id=message.sender_id,
         contact=contact,
@@ -120,6 +122,8 @@ async def deliver_reply(
                 conversation_id=pending.conversation_id,
                 contact_id=pending.contact.id,
                 execution_id=execution_id,
+                channel=pending.channel,
+                identity_level=pending.contact.identity_level,
                 text=pending.text,
             ),
         )
@@ -135,8 +139,9 @@ async def deliver_reply(
         await _finish(session, workspace_id, execution_id, ExecutionStatus.FAILED, None)
         raise
 
+    outcome = ExecutionStatus.FAILED if reply.failed else ExecutionStatus.SUCCEEDED
     if reply.text is None:
-        await _finish(session, workspace_id, execution_id, ExecutionStatus.SUCCEEDED, reply)
+        await _finish(session, workspace_id, execution_id, outcome, reply)
         return None
 
     message = await conversations.record_outbound_message(
@@ -163,7 +168,7 @@ async def deliver_reply(
     await executions.record_event(
         session, workspace_id, execution_id, "message.sent", {"message_id": str(message.id)}
     )
-    await _finish(session, workspace_id, execution_id, ExecutionStatus.SUCCEEDED, reply)
+    await _finish(session, workspace_id, execution_id, outcome, reply)
     return sent
 
 

@@ -1,7 +1,8 @@
 """What decides the reply to an incoming message.
 
 ``router.DeterministicResponder`` answers simple messages and hands the rest to a
-fallback: ``PlaceholderResponder`` until the LangGraph supervisor (issue #15) exists.
+fallback: ``supervisor.SupervisorResponder``, or ``PlaceholderResponder`` when no model
+is configured.
 """
 
 from typing import Protocol
@@ -10,6 +11,8 @@ from uuid import UUID
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.chatbot.contract import ChannelType
+from app.modules.contacts.contract import IdentityLevel
 from app.modules.executions.contract import ExecutionRoute
 from app.shared.contracts import Contract
 
@@ -20,6 +23,8 @@ class ReplyContext(Contract):
     conversation_id: UUID
     contact_id: UUID
     execution_id: UUID  # responders record their decisions as events of this execution
+    channel: ChannelType
+    identity_level: IdentityLevel  # the contact's, decides which tools are allowed
     text: str
 
 
@@ -30,6 +35,7 @@ class Reply(Contract):
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
     cost_micro_usd: int = Field(default=0, ge=0)
+    failed: bool = False  # the text is a fallback after an error; the execution fails
 
 
 class Responder(Protocol):
@@ -37,7 +43,7 @@ class Responder(Protocol):
 
 
 class PlaceholderResponder:
-    """Stands in for the agent path (GRAPH route) until the supervisor exists."""
+    """Stands in for the agent path (GRAPH route) when no model is configured."""
 
     TEXT = "Got your message. This assistant is still being set up."
 

@@ -41,6 +41,10 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 | `WHATSAPP_VERIFY_TOKEN` | for WhatsApp | any random string, also entered in Meta's webhook setup |
 | `WHATSAPP_ACCESS_TOKEN` | for WhatsApp replies | Cloud API access token |
 | `WHATSAPP_GRAPH_URL` | no (default `https://graph.facebook.com/v26.0`) | Graph API base URL |
+| `OPENAI_API_KEY` | No | Enables the supervisor agent ([ADR-0009](../docs/decisions/0009-llm-provider.md)). Without it, messages the router does not handle get a placeholder reply. |
+| `LLM_MODEL` | No | Default model when a chatbot version sets none. Default `gpt-6-luna`. |
+| `LLM_BASE_URL` | No | Another OpenAI-compatible endpoint. Default: OpenAI. |
+| `LLM_TIMEOUT_SECONDS` | No | Timeout per model call. Default `30`. |
 
 They can also go in `backend/.env` (ignored by Git). Without the WhatsApp values, the webhook answers 503.
 

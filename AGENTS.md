@@ -33,7 +33,7 @@ Directories are created when work starts on them, not in advance. A more specifi
 7. **Outbox.** State changes that emit events or schedule jobs write both in one transaction.
 8. **Deterministic first.** Greetings, commands, and known states do not call an LLM.
 9. **No speculative infrastructure.** No microservices, Redis, brokers, or Kubernetes without an agreed, recorded need (ADR).
-10. **Open source only.** Every dependency and service must be free to self-host.
+10. **Open source infrastructure.** Every dependency and infrastructure service must be free to self-host. Paid model APIs are the exception ([ADR-0009](docs/decisions/0009-llm-provider.md)).
 
 ## Working rules
 
