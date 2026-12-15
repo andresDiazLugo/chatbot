@@ -20,6 +20,7 @@ from app.chatbot.contract import ChannelType
 from app.chatbot.intake import InboundMessage, PendingReply
 from app.chatbot.outbound import MessageSender, MessageSendError
 from app.chatbot.responder import PlaceholderResponder, Responder
+from app.chatbot.router import DeterministicResponder
 from app.chatbot.whatsapp.client import WhatsAppClient
 from app.chatbot.whatsapp.payloads import WebhookPayload
 from app.chatbot.whatsapp.signature import is_valid_signature
@@ -34,7 +35,8 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 def get_responder() -> Responder:
-    return PlaceholderResponder()
+    # The agent path answers with a placeholder until the supervisor (issue #15) exists.
+    return DeterministicResponder(fallback=PlaceholderResponder())
 
 
 def _not_configured() -> HTTPException:

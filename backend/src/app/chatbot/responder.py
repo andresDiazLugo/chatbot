@@ -1,7 +1,7 @@
 """What decides the reply to an incoming message.
 
-The deterministic router (issue #12) and the LangGraph supervisor (issue #15) implement
-``Responder``. Until then, ``PlaceholderResponder`` confirms the message arrived.
+``router.DeterministicResponder`` answers simple messages and hands the rest to a
+fallback: ``PlaceholderResponder`` until the LangGraph supervisor (issue #15) exists.
 """
 
 from typing import Protocol
