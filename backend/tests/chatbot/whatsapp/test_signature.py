@@ -3,7 +3,7 @@ import hmac
 
 from app.chatbot.whatsapp.signature import is_valid_signature
 
-SECRET = "test-app-secret"  # noqa: S105  (test value)
+SECRET = "test-app-secret"
 BODY = b'{"object":"whatsapp_business_account"}'
 
 

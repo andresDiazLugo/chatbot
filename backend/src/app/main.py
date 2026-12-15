@@ -12,12 +12,17 @@ from app import models as _models  # noqa: F401  (loads every model; see app/mod
 from app.chatbot.whatsapp.router import router as whatsapp_router
 from app.config import get_settings
 from app.modules.system.router import router as system_router
+from app.shared.logging import RequestIdMiddleware, configure_logging
 
 
 def create_app() -> FastAPI:
-    get_settings()  # fail fast on missing or invalid configuration
+    settings = get_settings()  # fail fast on missing or invalid configuration
+    configure_logging(
+        json_output=settings.environment in ("staging", "production"), level=settings.log_level
+    )
 
     app = FastAPI(title="MicroHub API", version="0.1.0")
+    app.add_middleware(RequestIdMiddleware)
 
     # Platform modules
     app.include_router(system_router)

@@ -10,8 +10,8 @@ from app.config import Settings, get_settings
 from app.main import create_app
 from tests.chatbot.whatsapp import payloads
 
-APP_SECRET = "test-app-secret"  # noqa: S105  (test value)
-VERIFY_TOKEN = "test-verify-token"  # noqa: S105  (test value)
+APP_SECRET = "test-app-secret"
+VERIFY_TOKEN = "test-verify-token"
 
 
 def settings(configured: bool = True) -> Settings:
