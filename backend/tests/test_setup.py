@@ -1,0 +1,157 @@
+"""The guided setup command. Unit tests use a temporary folder; integration tests use a
+throwaway database on the local PostgreSQL server."""
+
+import os
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from uuid import uuid4
+
+import asyncpg
+import pytest
+
+from app import setup
+from app.setup import DatabaseStatus
+
+SERVER = os.environ.get(
+    "DATABASE_URL", "postgresql+asyncpg://microhub:microhub@localhost:5433/microhub"
+).rsplit("/", 1)[0]
+
+
+class Console:
+    """Scripted answers; records everything printed."""
+
+    def __init__(self, *answers: str) -> None:
+        self.answers: Iterator[str] = iter(answers)
+        self.lines: list[str] = []
+
+    def ask(self, question: str, default: str = "") -> str:
+        self.lines.append(f"? {question}")
+        answer = next(self.answers)
+        return answer or default
+
+    def say(self, line: str) -> None:
+        self.lines.append(line)
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines)
+
+
+@pytest.fixture(autouse=True)
+def only_the_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Environment variables win over .env; these tests must read only the file.
+    for name in ("DATABASE_URL", "ENVIRONMENT", "OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def env_file(folder: Path, url: str) -> None:
+    (folder / ".env").write_text(f"ENVIRONMENT=local\nDATABASE_URL={url}\n")
+
+
+# --- .env -------------------------------------------------------------------------
+
+
+async def test_missing_env_file_is_created_from_the_template(tmp_path: Path) -> None:
+    console = Console("y")
+
+    ok = setup.ensure_env_file(tmp_path, console)
+
+    content = (tmp_path / ".env").read_text()
+    assert ok
+    assert "DATABASE_URL=postgresql+asyncpg://microhub:microhub@localhost:5433/microhub" in content
+    assert "\nOPENAI_API_KEY=" not in content  # optional keys stay commented out
+    assert "# OPENAI_API_KEY=" in content
+
+
+async def test_declining_to_create_the_env_file_stops_with_a_hint(tmp_path: Path) -> None:
+    console = Console("n")
+
+    ok = setup.ensure_env_file(tmp_path, console)
+
+    assert not ok
+    assert not (tmp_path / ".env").exists()
+    assert "DATABASE_URL" in console.text
+
+
+async def test_an_existing_env_file_is_never_overwritten(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("DATABASE_URL=postgresql+asyncpg://me:pw@db:5432/mine\n")
+
+    assert setup.ensure_env_file(tmp_path, Console())
+    assert (
+        tmp_path / ".env"
+    ).read_text() == "DATABASE_URL=postgresql+asyncpg://me:pw@db:5432/mine\n"
+
+
+async def test_invalid_settings_name_the_bad_variable(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("DATABASE_URL=not-a-url\n")
+    console = Console()
+
+    assert setup.load_settings(tmp_path, console) is None
+    assert "DATABASE_URL" in console.text
+
+
+async def test_failed_setup_exits_with_an_error(tmp_path: Path) -> None:
+    assert await setup.run(tmp_path, Console("n")) == 1
+
+
+# --- database ---------------------------------------------------------------------
+
+
+@pytest.fixture
+async def database_name() -> AsyncIterator[str]:
+    name = f"setup_{uuid4().hex[:10]}"
+    yield name
+    admin = await asyncpg.connect(SERVER.replace("+asyncpg", "") + "/postgres")
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    finally:
+        await admin.close()
+
+
+@pytest.mark.integration
+async def test_database_status_is_detected(database_name: str) -> None:
+    assert await setup.database_status(f"{SERVER}/microhub") is DatabaseStatus.OK
+    assert await setup.database_status(f"{SERVER}/{database_name}") is DatabaseStatus.MISSING
+    wrong_password = SERVER.replace("microhub:microhub@", "microhub:wrong@")
+    assert await setup.database_status(f"{wrong_password}/microhub") is DatabaseStatus.AUTH_FAILED
+    unreachable = "postgresql+asyncpg://microhub:microhub@127.0.0.1:1/microhub"
+    assert await setup.database_status(unreachable) is DatabaseStatus.UNREACHABLE
+
+
+@pytest.mark.integration
+async def test_full_setup_on_a_new_database_then_a_second_run_finds_it_ready(
+    tmp_path: Path, database_name: str
+) -> None:
+    env_file(tmp_path, f"{SERVER}/{database_name}")
+    first = Console(
+        "y",  # create the database
+        "y",  # apply migrations
+        "y",  # create a first workspace
+        "Mi Negocio",  # workspace name
+        "mi-negocio",  # slug
+        "",  # timezone (default)
+        "Gabriel",  # owner
+        "",  # chatbot name (default)
+        "",  # instructions (default)
+    )
+
+    assert await setup.run(tmp_path, first) == 0
+
+    second = Console()
+    assert await setup.run(tmp_path, second) == 0
+    assert "?" not in "".join(line[0] for line in second.lines)  # nothing left to ask
+    connection = await asyncpg.connect(f"{SERVER.replace('+asyncpg', '')}/{database_name}")
+    try:
+        assert await connection.fetchval("select slug from workspaces") == "mi-negocio"
+        assert await connection.fetchval("select status from chatbots") == "ACTIVE"
+    finally:
+        await connection.close()
+
+
+@pytest.mark.integration
+async def test_unreachable_server_stops_with_a_hint(tmp_path: Path) -> None:
+    env_file(tmp_path, "postgresql+asyncpg://microhub:microhub@127.0.0.1:1/microhub")
+    console = Console()
+
+    assert await setup.run(tmp_path, console) == 1
+    assert "docker compose up -d postgres" in console.text

@@ -11,11 +11,13 @@ import argparse
 import asyncio
 import sys
 from collections.abc import Callable, Coroutine, Sequence
+from pathlib import Path
 from typing import Any
 
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
 from app.chatbot import cli as chatbot_cli
 from app.modules.workspaces import cli as workspaces_cli
+from app.setup import TerminalConsole, run
 from app.shared.errors import AppError
 
 type Handler = Callable[[argparse.Namespace], Coroutine[Any, Any, str]]
@@ -25,10 +27,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="app.cli", description="MicroHub management commands")
     subparsers = parser.add_subparsers(required=True, dest="command")
 
+    setup = subparsers.add_parser("setup", help="Check and prepare the local environment")
+    setup.set_defaults(handler=_setup)
+
     workspaces_cli.register(subparsers)
     chatbot_cli.register(subparsers)
 
     return parser
+
+
+async def _setup(args: argparse.Namespace) -> str:
+    raise SystemExit(await run(Path.cwd(), TerminalConsole()))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

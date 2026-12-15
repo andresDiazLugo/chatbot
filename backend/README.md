@@ -10,10 +10,11 @@ Requirements: [`uv`](https://docs.astral.sh/uv/) and Docker.
 docker compose up -d postgres        # from the repository root; listens on localhost:5433
 cd backend
 uv sync
-export DATABASE_URL=postgresql+asyncpg://microhub:microhub@localhost:5433/microhub
-uv run alembic upgrade head
+uv run python -m app.cli setup       # guided: .env, database, migrations, first workspace
 uv run uvicorn app.main:app --reload
 ```
+
+`setup` checks each step in order and stops with the next thing to do when one fails: no `.env` (it offers to create one with local defaults), PostgreSQL not reachable, wrong user or password, missing database (it offers to create it), pending migrations (it offers to apply them), and an empty database (it offers a first workspace and a published chatbot). It asks before changing anything and can be run again at any time. Environment variables override `.env`.
 
 Open <http://localhost:8000/docs> for the generated OpenAPI documentation.
 
