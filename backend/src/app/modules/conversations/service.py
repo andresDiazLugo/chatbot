@@ -132,13 +132,27 @@ async def record_outbound_message(
 async def mark_message_sent(
     session: AsyncSession, workspace_id: UUID, message_id: UUID, provider_message_id: str
 ) -> MessageInfo:
-    message = await MessageRepository(session).get(workspace_id, message_id)
-    if message is None or message.direction is not Direction.OUTBOUND:
-        raise ConversationNotFoundError(f"Outbound message not found: {message_id}")
+    message = await _get_outbound(session, workspace_id, message_id)
     message.provider_message_id = provider_message_id
     message.delivery_status = DeliveryStatus.SENT
     await session.flush()
     return _to_info(message)
+
+
+async def mark_message_failed(
+    session: AsyncSession, workspace_id: UUID, message_id: UUID
+) -> MessageInfo:
+    message = await _get_outbound(session, workspace_id, message_id)
+    message.delivery_status = DeliveryStatus.FAILED
+    await session.flush()
+    return _to_info(message)
+
+
+async def _get_outbound(session: AsyncSession, workspace_id: UUID, message_id: UUID) -> Message:
+    message = await MessageRepository(session).get(workspace_id, message_id)
+    if message is None or message.direction is not Direction.OUTBOUND:
+        raise ConversationNotFoundError(f"Outbound message not found: {message_id}")
+    return message
 
 
 async def list_recent_messages(

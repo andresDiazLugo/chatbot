@@ -36,8 +36,16 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 |---|---|---|
 | `DATABASE_URL` | yes | `postgresql+asyncpg://microhub:microhub@localhost:5433/microhub` |
 | `ENVIRONMENT` | no (default `local`) | `local`, `test`, `staging`, `production` |
+| `WHATSAPP_APP_SECRET` | for WhatsApp | Meta app secret; verifies webhook signatures |
+| `WHATSAPP_VERIFY_TOKEN` | for WhatsApp | any random string, also entered in Meta's webhook setup |
+| `WHATSAPP_ACCESS_TOKEN` | for WhatsApp replies | Cloud API access token |
+| `WHATSAPP_GRAPH_URL` | no (default `https://graph.facebook.com/v26.0`) | Graph API base URL |
 
-They can also go in `backend/.env` (ignored by Git).
+They can also go in `backend/.env` (ignored by Git). Without the WhatsApp values, the webhook answers 503.
+
+### WhatsApp webhook
+
+Meta needs a public HTTPS URL. Locally, expose the API with a tunnel (for example `cloudflared tunnel --url http://localhost:8000`) and register `<tunnel URL>/webhooks/whatsapp` with your verify token in Meta's WhatsApp settings. Then create a workspace, a chatbot, and its channel with the management commands (`add-whatsapp-channel` takes the phone number id Meta shows).
 
 ## Checks
 

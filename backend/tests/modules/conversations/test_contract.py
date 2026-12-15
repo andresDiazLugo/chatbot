@@ -151,3 +151,16 @@ async def test_conversation_of_another_workspace_is_not_reachable(
         )
     with pytest.raises(ConversationNotFoundError):
         await contract.mark_message_sent(db_session, other_ws, received.message_id, "wamid.x")
+
+
+@pytest.mark.integration
+async def test_failed_send_is_recorded(db_session: AsyncSession) -> None:
+    workspace_id = (await create_workspace(db_session, "cv-failed")).workspace.id
+    received = await contract.record_inbound_message(db_session, inbound(workspace_id, uuid4()))
+    reply = await contract.record_outbound_message(
+        db_session, workspace_id, received.conversation_id, TextContent(text="x")
+    )
+
+    failed = await contract.mark_message_failed(db_session, workspace_id, reply.id)
+
+    assert failed.delivery_status is DeliveryStatus.FAILED

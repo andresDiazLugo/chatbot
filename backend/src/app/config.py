@@ -6,7 +6,7 @@ A missing or invalid value stops the application before it serves any request.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import PostgresDsn
+from pydantic import HttpUrl, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,13 @@ class Settings(BaseSettings):
 
     environment: Literal["local", "test", "staging", "production"] = "local"
     database_url: PostgresDsn
+
+    # WhatsApp Cloud API (the platform's own Meta app and number for the MVP).
+    # The webhook answers 503 until the secret and verify token are set.
+    whatsapp_app_secret: SecretStr | None = None
+    whatsapp_verify_token: SecretStr | None = None
+    whatsapp_access_token: SecretStr | None = None
+    whatsapp_graph_url: HttpUrl = HttpUrl("https://graph.facebook.com/v26.0")
 
 
 @lru_cache

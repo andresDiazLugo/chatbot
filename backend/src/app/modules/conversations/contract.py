@@ -123,3 +123,11 @@ async def list_recent_messages(
     from app.modules.conversations import service
 
     return await service.list_recent_messages(session, workspace_id, conversation_id, limit)
+
+
+async def mark_message_failed(
+    session: AsyncSession, workspace_id: UUID, message_id: UUID
+) -> MessageInfo:
+    from app.modules.conversations import service
+
+    return await service.mark_message_failed(session, workspace_id, message_id)

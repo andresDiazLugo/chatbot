@@ -27,3 +27,8 @@ Integrate the WhatsApp Business Platform (Cloud API) as the first channel, behin
 
 - Channel adapter boundary from the first commit.
 - Reminders must use templates or another channel when the window is closed.
+
+## Implementation notes (MVP step 1)
+
+- The MVP uses the platform's own Meta app and number. Its app secret, verify token, and access token are deployment settings (`WHATSAPP_*`), like the database password. Numbers owned by tenants will store their tokens encrypted through `SecretVault` (`chatbot_channels.secret_id`), as required for tenant credentials.
+- `POST /webhooks/whatsapp` verifies `X-Hub-Signature-256` against the raw body, stores messages idempotently, answers 200, and replies in a background task. Durable jobs replace the background task in MVP step 2.
