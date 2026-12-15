@@ -15,5 +15,11 @@ services:
       interval: 5s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "1025:1025"  # SMTP: the backend sends here in development
+      - "8025:8025"  # web UI: http://localhost:8025 shows every caught email
+
 volumes:
   postgres-data:

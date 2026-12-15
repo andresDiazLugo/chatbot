@@ -53,6 +53,7 @@ uv run python -m app.cli setup
 | Database exists | offers to create it |
 | Migrations | offers to apply them |
 | Empty database | offers a first workspace and a published chatbot |
+| Mailpit | at the end, reports `✓ Mailpit answers` or the command to start it (informational) |
 
 It asks before changing anything and can run again at any time. Environment variables override `.env`.
 
@@ -99,6 +100,13 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 | `AUTH_LOGIN_ACCOUNT_MAX_FAILURES`, `AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS`, `AUTH_LOGIN_ACCOUNT_MAX_BLOCK_SECONDS` | no | Login throttle per account: defaults `5`, `60`, `3600`. After the maximum failures the block lasts the block seconds and doubles with each further failure, up to the cap. It resets after 24 hours without failures. |
 | `AUTH_LOGIN_IP_MAX_FAILURES`, `AUTH_LOGIN_IP_WINDOW_SECONDS`, `AUTH_LOGIN_IP_BLOCK_SECONDS` | no | Login throttle per IP: defaults `30`, `900`, `900`. |
 | `AUTH_REGISTER_IP_PER_HOUR`, `AUTH_FORGOT_IP_PER_HOUR`, `AUTH_FORGOT_ACCOUNT_PER_HOUR` | no | Requests per hour for register (per IP) and forgot (per IP, per account): defaults `10`, `10`, `3`. Past the limit the block lasts the rest of the hour. |
+| `SMTP_HOST`, `SMTP_PORT` | no | SMTP server for emails (verification, password reset). Defaults `localhost` and `1025`, which is Mailpit. |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | no | Log in to the SMTP server only when a username is set. The password is never logged or shown. Default: none. |
+| `SMTP_FROM` | no | Sender. Default `MicroHub <no-reply@microhub.local>`. |
+| `SMTP_STARTTLS` | no | `true` to upgrade the connection with STARTTLS before logging in. Default `false`. |
+| `PUBLIC_WEB_URL` | no | Base URL of the web dashboard, used in email links (the token goes in the `#token=` fragment). Default `http://localhost:5173`. |
+| `WEB_ORIGINS` | no | JSON list of origins allowed to call the API from a browser. Default `["http://localhost:5173"]`. |
+| `TRUSTED_PROXY_IPS` | no | JSON list of reverse-proxy IPs whose `X-Forwarded-For` is trusted. Default `[]`. |
 | `WHATSAPP_APP_SECRET` | for WhatsApp | Meta app secret; verifies webhook signatures |
 | `WHATSAPP_VERIFY_TOKEN` | for WhatsApp | any random string, also entered in Meta's webhook setup |
 | `WHATSAPP_ACCESS_TOKEN` | for WhatsApp replies | Cloud API access token |
@@ -109,6 +117,10 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 | `LLM_TIMEOUT_SECONDS` | No | Timeout per model call. Default `30`. |
 
 They can also go in `backend/.env` (ignored by Git). Without the WhatsApp values, the webhook answers 503.
+
+### Email in development (Mailpit)
+
+`docker compose up -d mailpit` (from the repository root) starts [Mailpit](https://mailpit.axllent.org/), which catches every email the backend sends. SMTP listens on `localhost:1025` (the default `SMTP_HOST`/`SMTP_PORT`) and you read the messages at <http://localhost:8025>. Nothing is delivered to real addresses. `setup` reports whether Mailpit answers. In staging and production, point the `SMTP_*` variables to a real provider.
 
 ### WhatsApp webhook
 

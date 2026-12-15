@@ -1,7 +1,9 @@
 """The guided setup command. Unit tests use a temporary folder; integration tests use a
 throwaway database on the local PostgreSQL server."""
 
+import http.client
 import os
+import urllib.request
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from uuid import uuid4
@@ -117,6 +119,84 @@ async def test_invalid_settings_name_the_bad_variable(tmp_path: Path) -> None:
 
 async def test_failed_setup_exits_with_an_error(tmp_path: Path) -> None:
     assert await setup.run(tmp_path, Console("", "n"), FakeMachine()) == 1
+
+
+# --- mail -------------------------------------------------------------------------
+
+
+def test_setup_env_template_has_mail_settings() -> None:
+    for key in (
+        "SMTP_HOST=localhost",
+        "SMTP_PORT=1025",
+        "SMTP_FROM=",
+        "SMTP_STARTTLS=false",
+        "PUBLIC_WEB_URL=http://localhost:5173",
+        "WEB_ORIGINS=",
+        "# SMTP_USERNAME=",
+        "# SMTP_PASSWORD=",
+        "# TRUSTED_PROXY_IPS=",
+    ):
+        assert key in setup.ENV_TEMPLATE
+
+
+def test_the_created_env_file_loads_with_the_mail_settings(tmp_path: Path) -> None:
+    setup.ensure_env_file(tmp_path, Console("y"))
+
+    settings = setup.load_settings(tmp_path, Console())
+
+    assert settings is not None
+    assert settings.smtp_host == "localhost"
+    assert settings.smtp_from == "MicroHub <no-reply@microhub.local>"
+    assert settings.web_origins == ["http://localhost:5173"]
+
+
+def test_mailpit_that_answers_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls: list[str] = []
+
+    def answers(url: str) -> bool:
+        urls.append(url)
+        return True
+
+    monkeypatch.setattr(setup, "mailpit_answers", answers)
+    console = Console()
+
+    setup.check_mailpit(console)
+
+    assert console.lines == ["✓ Mailpit answers"]
+    assert urls == [setup.MAILPIT_URL]
+
+
+def test_mailpit_that_is_down_gets_a_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(setup, "mailpit_answers", lambda url: False)
+    console = Console()
+
+    setup.check_mailpit(console)
+
+    assert "✓" not in console.text
+    assert "docker compose up -d mailpit" in console.text
+    assert "8025" in console.text
+
+
+def test_mailpit_answers_uses_the_network_and_handles_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Response:
+        status = 200
+
+        def __enter__(self) -> "Response":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: Response())
+    assert setup.mailpit_answers("http://x") is True
+
+    def refuse(url: str, timeout: float) -> None:
+        raise OSError("refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    assert setup.mailpit_answers("http://x") is False
 
 
 # --- operating system and tools ---------------------------------------------------
@@ -290,3 +370,14 @@ async def test_postgres_can_be_started_from_setup(
     assert await setup.run(tmp_path, console, machine) == 1  # never became reachable here
     assert (("docker", "compose", "up", "-d", "postgres"), setup.REPOSITORY_DIR) in machine.commands
     assert "did not start" in console.text
+
+
+def test_mailpit_answers_is_false_for_a_non_http_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def garbage(url: str, timeout: float) -> None:
+        raise http.client.BadStatusLine("GARBAGE")
+
+    monkeypatch.setattr(urllib.request, "urlopen", garbage)
+
+    assert setup.mailpit_answers("http://localhost:8025") is False

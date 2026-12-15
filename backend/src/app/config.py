@@ -41,6 +41,19 @@ class Settings(BaseSettings):
     auth_forgot_ip_per_hour: int = Field(10, ge=1)
     auth_forgot_account_per_hour: int = Field(3, ge=1)
 
+    # Email (SMTP). The defaults point to Mailpit from docker-compose.yml.
+    smtp_host: str = "localhost"
+    smtp_port: int = Field(1025, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str = "MicroHub <no-reply@microhub.local>"
+    smtp_starttls: bool = False
+
+    # The web dashboard: where email links point, and which origins may call the API.
+    public_web_url: HttpUrl = HttpUrl("http://localhost:5173")
+    web_origins: list[str] = ["http://localhost:5173"]
+    trusted_proxy_ips: list[str] = []
+
 
 @lru_cache
 def get_settings() -> Settings:

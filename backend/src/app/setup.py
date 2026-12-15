@@ -8,11 +8,13 @@ first workspace and chatbot. uv itself cannot be checked here: this command runs
 """
 
 import asyncio
+import http.client
 import platform
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -29,6 +31,7 @@ from app.config import Settings
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPOSITORY_DIR = BACKEND_DIR.parent  # where docker-compose.yml lives
 POSTGRES_START_TIMEOUT_SECONDS = 30.0
+MAILPIT_URL = "http://localhost:8025"  # Mailpit web UI, from docker-compose.yml
 
 ENV_TEMPLATE = """\
 # Local settings, created by `uv run python -m app.cli setup`. Never commit this file.
@@ -43,6 +46,20 @@ DATABASE_URL=postgresql+asyncpg://microhub:microhub@localhost:5433/microhub
 # WHATSAPP_APP_SECRET=
 # WHATSAPP_VERIFY_TOKEN=
 # WHATSAPP_ACCESS_TOKEN=
+
+# Email: the defaults send to Mailpit (docker compose up -d mailpit; read the mail at
+# http://localhost:8025). For a real SMTP server, set the host and credentials.
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_FROM="MicroHub <no-reply@microhub.local>"
+SMTP_STARTTLS=false
+# SMTP_USERNAME=
+# SMTP_PASSWORD=
+
+# The web dashboard: the base of the links in emails, and the origins allowed to call the API.
+PUBLIC_WEB_URL=http://localhost:5173
+WEB_ORIGINS=["http://localhost:5173"]
+# TRUSTED_PROXY_IPS=[]
 """
 
 DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires"
@@ -206,6 +223,27 @@ def check_tools(system: OperatingSystem, console: Console, machine: Machine) -> 
     if not ready:
         console.say("Install what is missing, then run setup again.")
     return ready
+
+
+def mailpit_answers(url: str) -> bool:
+    try:
+        # Only the fixed local Mailpit URL is requested.
+        with urllib.request.urlopen(url, timeout=3) as response:  # noqa: S310
+            return bool(response.status == 200)
+    except (OSError, http.client.HTTPException):
+        # Something else on the port may answer with a non-HTTP reply.
+        return False
+
+
+def check_mailpit(console: Console) -> None:
+    """Report whether Mailpit (development mail) answers. Informational: never stops setup."""
+    if mailpit_answers(MAILPIT_URL):
+        console.say("✓ Mailpit answers")
+    else:
+        console.say(
+            "· Mailpit does not answer (needed to read verification and reset emails locally)\n"
+            f"    → docker compose up -d mailpit, then open {MAILPIT_URL}"
+        )
 
 
 async def start_postgres(console: Console, machine: Machine, url: str) -> DatabaseStatus:
@@ -415,5 +453,6 @@ async def run(directory: Path, console: Console, machine: Machine | None = None)
     console.say(
         "· WhatsApp " + ("configured" if whatsapp else "not configured: the webhook answers 503")
     )
+    check_mailpit(console)
     console.say("Ready. Start the API with: uv run uvicorn app.main:app --reload")
     return 0
