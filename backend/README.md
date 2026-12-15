@@ -66,7 +66,13 @@ Open <http://localhost:8000/docs> for the generated OpenAPI documentation. Stop 
 
 ### 4. Optional: the AI agent and WhatsApp
 
-Add `OPENAI_API_KEY` to `backend/.env` to turn on the agent; without it, free-text messages get a placeholder reply. For WhatsApp, see [WhatsApp webhook](#whatsapp-webhook) below. Run `setup` again to confirm what is configured.
+Add `OPENAI_API_KEY` to `backend/.env` to turn on the agent; without it, free-text messages get a placeholder reply. Try your chatbot from the terminal, without any channel:
+
+```bash
+uv run python -m app.cli chat --workspace-id <id> --chatbot-id <id>
+```
+
+Each reply shows its route (`DETERMINISTIC` for greetings and commands, `GRAPH` for the agent), model, tokens and cost, and is recorded in `executions` like a channel message. For WhatsApp, see [WhatsApp webhook](#whatsapp-webhook) below. Run `setup` again to confirm what is configured.
 
 ### Management commands
 

@@ -42,6 +42,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     restore.add_argument("--version", required=True, type=int)
     restore.set_defaults(handler=restore_version)
 
+    chat = subparsers.add_parser("chat", help="Talk to a chatbot from the terminal")
+    chat.add_argument("--workspace-id", required=True, type=UUID)
+    chat.add_argument("--chatbot-id", required=True, type=UUID)
+    chat.set_defaults(handler=chat_with_chatbot)
+
     whatsapp = subparsers.add_parser(
         "add-whatsapp-channel", help="Publish a chatbot on a WhatsApp Cloud API number"
     )
@@ -112,6 +117,22 @@ async def restore_version(args: argparse.Namespace) -> str:
         )
         await session.commit()
     return _describe(chatbot) + f" (restored from v{args.version}; publish it to use it)"
+
+
+async def chat_with_chatbot(args: argparse.Namespace) -> str:
+    from app.chatbot.responder import PlaceholderResponder
+    from app.chatbot.router import DeterministicResponder
+    from app.chatbot.supervisor import open_supervisor
+    from app.chatbot.terminal import chat_loop
+    from app.config import get_settings
+
+    async with open_supervisor(get_settings()) as supervisor:
+        if supervisor is None:
+            print("OPENAI_API_KEY is not set: free-text messages get the placeholder reply.")
+        responder = DeterministicResponder(fallback=supervisor or PlaceholderResponder())
+        async with get_session_factory()() as session:
+            await chat_loop(session, responder, args.workspace_id, args.chatbot_id, input, print)
+    return "Bye."
 
 
 def _describe_channel(channel: contract.ChannelInfo) -> str:

@@ -113,35 +113,24 @@ async def deliver_reply(
     )
     await session.commit()
 
-    try:
-        reply = await responder.respond(
-            session,
-            ReplyContext(
-                workspace_id=workspace_id,
-                chatbot_id=pending.chatbot_id,
-                conversation_id=pending.conversation_id,
-                contact_id=pending.contact.id,
-                execution_id=execution_id,
-                channel=pending.channel,
-                identity_level=pending.contact.identity_level,
-                text=pending.text,
-            ),
-        )
-    except Exception as error:
-        await session.rollback()
-        await executions.record_event(
-            session,
-            workspace_id,
-            execution_id,
-            "responder.failed",
-            {"error_type": type(error).__name__},
-        )
-        await _finish(session, workspace_id, execution_id, ExecutionStatus.FAILED, None)
-        raise
+    reply = await ask_responder(
+        session,
+        responder,
+        ReplyContext(
+            workspace_id=workspace_id,
+            chatbot_id=pending.chatbot_id,
+            conversation_id=pending.conversation_id,
+            contact_id=pending.contact.id,
+            execution_id=execution_id,
+            channel=pending.channel,
+            identity_level=pending.contact.identity_level,
+            text=pending.text,
+        ),
+    )
 
     outcome = ExecutionStatus.FAILED if reply.failed else ExecutionStatus.SUCCEEDED
     if reply.text is None:
-        await _finish(session, workspace_id, execution_id, outcome, reply)
+        await finish_reply(session, workspace_id, execution_id, outcome, reply)
         return None
 
     message = await conversations.record_outbound_message(
@@ -161,18 +150,40 @@ async def deliver_reply(
             "message.send_failed",
             {"message_id": str(message.id), "error_code": error.code},
         )
-        await _finish(session, workspace_id, execution_id, ExecutionStatus.FAILED, reply)
+        await finish_reply(session, workspace_id, execution_id, ExecutionStatus.FAILED, reply)
         raise
 
     sent = await conversations.mark_message_sent(session, workspace_id, message.id, provider_id)
     await executions.record_event(
         session, workspace_id, execution_id, "message.sent", {"message_id": str(message.id)}
     )
-    await _finish(session, workspace_id, execution_id, outcome, reply)
+    await finish_reply(session, workspace_id, execution_id, outcome, reply)
     return sent
 
 
-async def _finish(
+async def ask_responder(
+    session: AsyncSession, responder: Responder, context: ReplyContext
+) -> Reply:
+    """Ask the responder. On failure, record ``responder.failed`` (error type only),
+    finish the execution as ``FAILED``, and raise. Shared by every channel."""
+    try:
+        return await responder.respond(session, context)
+    except Exception as error:
+        await session.rollback()
+        await executions.record_event(
+            session,
+            context.workspace_id,
+            context.execution_id,
+            "responder.failed",
+            {"error_type": type(error).__name__},
+        )
+        await finish_reply(
+            session, context.workspace_id, context.execution_id, ExecutionStatus.FAILED, None
+        )
+        raise
+
+
+async def finish_reply(
     session: AsyncSession,
     workspace_id: UUID,
     execution_id: UUID,
