@@ -28,7 +28,7 @@ In the diagrams:
 | `finance` | micro-app | `finance_accounts`, `finance_categories`, `finance_transactions` | yes (step 2) |
 | `integrations` | platform | `connection_groups`, `tool_definitions`, `tool_executions` | yes (step 4) |
 | `handoff` | platform | `handoff_requests`, `handoff_events` | later |
-| `identity` | platform | `user_auth_identities` (identity provider login) | later |
+| `identity` | platform | `user_passwords`, `auth_sessions`, `auth_one_time_tokens`, `auth_throttles`, `auth_events` ([ADR-0010](../decisions/0010-own-authentication.md)) | next |
 | `workspaces` | platform | `workspace_invitations` | later |
 | `audit` | platform | `audit_logs` | later |
 

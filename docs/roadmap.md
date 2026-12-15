@@ -11,7 +11,7 @@ Build in vertical slices. Each step ends with something the two of us can use en
 - [x] Backend tooling ([ADR-0007](decisions/0007-backend-tooling.md)).
 - [x] Product core: the chatbot platform ([ADR-0008](decisions/0008-chatbot-platform-core.md)).
 - [ ] MVP hosting (open; see the [decisions register](decisions/README.md)).
-- [ ] Identity provider, when the first login screen is needed ([ADR-0003](decisions/0003-identity-provider.md)).
+- [ ] Authentication in the backend, when the first login screen is needed ([ADR-0010](decisions/0010-own-authentication.md)).
 
 ## Milestone 1: runnable backend skeleton
 
@@ -76,7 +76,7 @@ Outcome: we register an external test API as a tool and the chatbot uses it.
 
 ## After the MVP
 
-- Identity provider, user app (Flutter), and dashboard (React) for tenants.
+- Login, user app (Flutter), and dashboard (React) for tenants.
 - Human handoff and advisor workflow.
 - Execution Inspector with live SSE timeline.
 - More messaging channels; per-tenant WhatsApp numbers (Meta Tech Provider onboarding).

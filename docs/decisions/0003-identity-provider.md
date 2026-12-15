@@ -1,6 +1,6 @@
 # ADR-0003: Identity provider
 
-- Status: Proposed (Keycloak rejected; final choice open)
+- Status: Superseded by [ADR-0010](0010-own-authentication.md)
 - Date: 2026-12-14
 
 ## Context

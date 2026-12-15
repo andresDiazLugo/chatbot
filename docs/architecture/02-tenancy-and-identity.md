@@ -67,13 +67,11 @@ These are separate concerns.
 
 ### Authentication direction
 
-Use a standards-based identity provider rather than implementing password storage, session management, MFA, and identity protocols from scratch.
+Authentication is built in the backend's `identity` module ([ADR-0010](../decisions/0010-own-authentication.md)): email and password hashed with Argon2id, opaque sessions stored hashed in PostgreSQL, email verification and password reset, and brute-force limits. The full design is in [the authentication design](../superpowers/specs/2026-12-15-own-authentication-design.md).
 
-Keycloak was discarded (operational weight for a two-person team). The provider must be open source, self-hostable, and speak OpenID Connect (OIDC) with Authorization Code + PKCE. Selection is tracked in [ADR-0003](../decisions/0003-identity-provider.md).
+Channel identities are separate from login identities. A WhatsApp user is identified by the sender phone number that WhatsApp delivers on the webhook; this is a `ContactIdentity`, not a login. Logins are for the Flutter app and the React dashboard. Linking a phone identity to an application user requires an explicit verification step (for example a one-time code), never an automatic match.
 
-Channel identities are separate from login identities. A WhatsApp user is identified by the sender phone number that WhatsApp delivers on the webhook; this is a `ContactIdentity`, not an IdP login. The identity provider is needed for the Flutter app and the React dashboard. Linking a phone identity to an application user requires an explicit verification step (for example a one-time code), never an automatic match.
-
-The identity provider is responsible for identity and authentication. The application database remains the source of truth for:
+Authentication only establishes who the user is. The application database remains the source of truth for:
 
 - Workspaces.
 - Memberships.
@@ -83,14 +81,13 @@ The identity provider is responsible for identity and authentication. The applic
 - Micro-app access.
 - Business-level authorization.
 
-Do not encode the complete workspace permission model only in identity-provider roles or long-lived JWT claims. Membership and permissions can change and should be checked by the backend.
+Membership and permissions can change and are checked by the backend on every request, never cached in a token.
 
 ### Client session direction
 
-- React web dashboard: prefer a backend-managed session with `HttpOnly`, `Secure`, and appropriate `SameSite` cookies. Avoid storing long-lived tokens in browser local storage.
-- Flutter native: OIDC Authorization Code + PKCE; use platform-secure storage for tokens.
-- Flutter Web: use a browser-appropriate OIDC flow and carefully evaluate token/session storage. Do not assume native secure storage exists in the browser.
-- API: validate token signature, issuer, audience, expiry, and relevant claims. Then resolve the application user and workspace membership.
+- Browsers (the React dashboard and Flutter Web): an `HttpOnly`, `Secure`, `SameSite=Lax` session cookie, with an `Origin` check on state-changing requests. Never store tokens in browser local storage.
+- Flutter native (later): the same session token as a bearer header, kept in platform-secure storage.
+- The API resolves the session, then the application user, then the workspace membership.
 
 ### Platform role
 

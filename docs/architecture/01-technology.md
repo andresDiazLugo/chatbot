@@ -11,7 +11,7 @@
 | Background jobs | PostgreSQL-backed queue; no separate broker | DECIDED | [ADR-0002](../decisions/0002-postgres-first-infrastructure.md) |
 | Cache / coordination / pub-sub | PostgreSQL first (`LISTEN/NOTIFY`, advisory locks); Redis only when a measured need appears | DECIDED | [ADR-0002](../decisions/0002-postgres-first-infrastructure.md) |
 | ORM / migrations | SQLAlchemy + Alembic | RECOMMENDED | — |
-| Authentication provider | Not Keycloak. Open-source, self-hostable OIDC provider to be selected | OPEN | [ADR-0003](../decisions/0003-identity-provider.md) |
+| Authentication | Built in the backend: email and password, Argon2id, revocable sessions in PostgreSQL | DECIDED | [ADR-0010](../decisions/0010-own-authentication.md) |
 | MVP channel | One WhatsApp Business number owned by the team | DECIDED | [ADR-0004](../decisions/0004-whatsapp-mvp-channel.md) |
 | Repository layout | Monorepo: backend, user app, admin dashboard | DECIDED | [ADR-0005](../decisions/0005-monorepo.md) |
 | Frontend user application | Flutter (Web/PWA first, mobile later) | DIRECTION | — |
