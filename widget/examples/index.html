@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Web chat widget - example page</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+      #hero { height: 180px; border-radius: 12px; cursor: pointer; background: linear-gradient(135deg, #0b7a75, #6a1b9a); }
+    </style>
+  </head>
+  <body>
+    <h1>Example page</h1>
+    <p>Click the banner: with an <code>ON_EVENT</code> channel whose trigger is a click on <code>#hero</code>, the chat appears.</p>
+    <div id="hero" role="img" aria-label="Banner"></div>
+
+    <!-- Replace the key with the one printed by add-web-channel. Serve this page from an
+         origin you allowed (for example http://localhost:5500). -->
+    <script src="http://localhost:8000/widget/v1/widget.js" data-key="pk_REPLACE_WITH_YOUR_KEY" defer></script>
+  </body>
+</html>

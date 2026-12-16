@@ -17,6 +17,7 @@ A multi-tenant **chatbot platform with micro-apps**. Tenants create chatbots and
 | `user-app/` | Flutter user application | Separate |
 | `dashboard-app/` | React organization dashboard using FSD | Separate |
 | `admin-app/` | React platform administration dashboard | Separate, future |
+| `widget/` | The embeddable web chat script (TypeScript, builds `widget.js`) | Primary |
 | `PRODUCT.md` | Product definition, users, surfaces, and MVP scope | Product context |
 | `DESIGN.md` | Shared visual design system and UI guidelines | Frontend design |
 | `odd/` | Organic Driven Development workflow and task tracking | Development workflow |

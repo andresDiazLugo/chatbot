@@ -75,6 +75,27 @@ uv run python -m app.cli chat --workspace-id <id> --chatbot-id <id>
 
 Each reply shows its route (`DETERMINISTIC` for greetings and commands, `GRAPH` for the agent), model, tokens and cost, and is recorded in `executions` like a channel message. For WhatsApp, see [WhatsApp webhook](#whatsapp-webhook) below. Run `setup` again to confirm what is configured.
 
+### 4b. Optional: the web chat widget
+
+The widget is a script that any site embeds with one tag ([design](../docs/superpowers/specs/2026-12-16-web-chat-widget-design.md), [ADR-0011](../docs/decisions/0011-web-chat-widget.md)). To try it locally:
+
+```bash
+# 1. Build the script (the API serves widget/dist/widget.js)
+cd ../widget && npm ci && npm run build && cd ../backend
+
+# 2. Create a web channel that allows the origin of your test page
+uv run python -m app.cli add-web-channel --workspace-id <id> --chatbot-id <id> --origin http://localhost:5500
+#    It prints the public key (pk_...). Optional look and per-page rules:
+uv run python -m app.cli set-widget-settings --workspace-id <id> --channel-id <id> --file settings.json
+uv run python -m app.cli set-page-rules --workspace-id <id> --channel-id <id> --file rules.json
+
+# 3. Start the API and serve the example page from the allowed origin
+uv run uvicorn app.main:app --reload
+cd ../widget/examples && python3 -m http.server 5500   # in another terminal
+```
+
+Put the key in `widget/examples/index.html` (`data-key`) and open <http://localhost:5500>. A request whose `Origin` is not allowed is refused, so the page must be served from the origin you registered. The dashboard manages the same things through the admin API under `/workspaces/{id}/…web-channels` (OWNER and ADMIN write, other active members read). Without a build, `/widget/v1/widget.js` answers `404 widget_not_built`.
+
 ### Management commands
 
 Tenants are created from the command line. Pass `--owner-email`: without an email the owner cannot log in. Then give the owner a password with `set-password` (see [Authentication](#authentication)).
@@ -117,6 +138,10 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 | `LLM_MODEL` | No | Default model when a chatbot version sets none. Default `gpt-6-luna`. |
 | `LLM_BASE_URL` | No | Another OpenAI-compatible endpoint. Default: OpenAI. |
 | `LLM_TIMEOUT_SECONDS` | No | Timeout per model call. Default `30`. |
+| `WIDGET_DIST_DIR` | No | Where the built `widget.js` is. Default `../widget/dist`. |
+| `WIDGET_REPLY_TIMEOUT_SECONDS` | No | How long the web chat waits for a reply before answering with a fixed message. Default `25`. |
+| `WIDGET_IP_PER_MINUTE`, `WIDGET_VISITOR_PER_MINUTE` | No | Web chat requests per client IP (default `120`) and messages per visitor (default `15`), per minute. |
+| `WIDGET_NEW_VISITORS_PER_IP_PER_HOUR`, `WIDGET_NEW_VISITORS_PER_CHANNEL_PER_DAY` | No | Limits on new anonymous visitors. Defaults `10` and `500`. |
 
 They can also go in `backend/.env` (ignored by Git). Without the WhatsApp values, the webhook answers 503.
 

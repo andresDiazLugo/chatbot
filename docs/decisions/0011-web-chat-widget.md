@@ -28,3 +28,11 @@ The web chat is now the priority channel (WhatsApp moves to last). A tenant embe
 - The roadmap order changes: the web chat comes before the WhatsApp live test.
 - Anonymous visitors and their conversations do not expire in version 1; retention is still an open decision in [the data model](../architecture/06-data-model.md).
 - The AI page analyzer is a separate design that fills the per-page context.
+
+## Details settled in the build
+
+- **Admin API:** under `/workspaces/{workspace_id}`: create a channel, read and update its settings and allowed origins, rotate the key, read and replace page rules. `OWNER` and `ADMIN` write; other active members read; a non-member, or a member who is not active, gets `404`. Rotating the key invalidates the old one immediately.
+- **Allowed origins** are exact `scheme://host[:port]` with a host a browser can send (ASCII letters, digits, dots, hyphens, or an IPv6 literal). Anything else is refused when saved.
+- **Page patterns** match the path only, case-sensitive, trailing slash ignored; `*` stays inside a segment and `**` crosses segments. Matching is linear, because patterns are tenant-authored. The backend and the script read the same test vectors (`widget/test-vectors/page-patterns.json`).
+- **Reply path:** the message endpoint waits for the reply (bounded by a timeout) and returns it; a retry with the same `client_message_id` returns the stored reply and never calls the model again.
+- **Script delivery:** one bundle, built by CI and by the deploy and not committed, served by the backend with a clear `404` when it was not built. The chat window is created on first open, but its code travels in the same file; a size budget (40 KB gzipped) keeps that cheap.
