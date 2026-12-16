@@ -1,0 +1,20 @@
+{
+  "name": "microhub-widget",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The embeddable web chat script (widget.js), served by the backend at /widget/v1/widget.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node build.mjs",
+    "size": "node scripts/check-size.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run size"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}
