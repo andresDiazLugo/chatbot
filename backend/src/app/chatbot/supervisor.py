@@ -92,6 +92,12 @@ class SupervisorResponder:
         self._max_steps = max_steps
         self._history_limit = history_limit
 
+    @property
+    def chat_model(self) -> ChatModel:
+        """The model this supervisor talks to, for other features that need the same one
+        (the page analyzer)."""
+        return self._model
+
     async def respond(self, session: AsyncSession, context: ReplyContext) -> Reply:
         config = await chatbots.get_published_config(
             session, context.workspace_id, context.chatbot_id

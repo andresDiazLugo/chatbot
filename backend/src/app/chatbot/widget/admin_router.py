@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chatbot import contract as chatbots
+from app.chatbot import policy
 from app.chatbot.contract import (
     AddWebChannel,
     ChannelNotFoundError,
@@ -23,9 +24,8 @@ from app.chatbot.contract import (
     UpdateWebChannel,
     WebChannelInfo,
 )
-from app.chatbot.widget import policy
+from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
 from app.chatbot.widget.pages import MAX_RULES_PER_CHANNEL, PageRule
-from app.chatbot.widget.policy import ForbiddenError, WorkspaceNotFoundError
 from app.modules.identity.contract import CurrentUser
 from app.modules.plans.contract import PlanLimitExceededError
 from app.shared.contracts import Contract

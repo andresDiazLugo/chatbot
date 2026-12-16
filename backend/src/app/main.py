@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with open_supervisor(settings) as supervisor:
             app.state.supervisor = supervisor  # None until OPENAI_API_KEY is set
+            app.state.chat_model = supervisor.chat_model if supervisor else None
             yield
 
     app = FastAPI(title="MicroHub API", version="0.1.0", lifespan=lifespan)

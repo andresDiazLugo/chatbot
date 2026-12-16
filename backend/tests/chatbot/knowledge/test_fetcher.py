@@ -6,7 +6,13 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from app.chatbot.knowledge.fetcher import FetchedPage, FetchError, fetch_page, is_public_address
+from app.chatbot.knowledge.fetcher import (
+    FetchedPage,
+    FetchError,
+    fetch_page,
+    is_public_address,
+    normalize_page_url,
+)
 
 ORIGIN = "https://allowed.example.com"
 OTHER_ALLOWED = "https://www.allowed.example.com"
@@ -336,3 +342,22 @@ async def test_the_declared_charset_is_kept(header: str, charset: str | None) ->
     page = await fetch(f"{ORIGIN}/", Fakes(lambda request: html("ok", header)))
 
     assert page.charset == charset
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://ALLOWED.example.com/Prices?lang=es#top", f"{ORIGIN}/Prices?lang=es"),
+        ("https://allowed.example.com:443/a", f"{ORIGIN}/a"),
+        ("https://allowed.example.com", f"{ORIGIN}/"),
+    ],
+)
+def test_a_page_url_is_normalized_on_an_allowed_origin(url: str, expected: str) -> None:
+    assert normalize_page_url(url, (ORIGIN,)) == expected
+
+
+@pytest.mark.parametrize("url", ["https://evil.test/", "http://allowed.example.com/", ""])
+def test_a_page_url_off_the_allowed_origins_is_refused(url: str) -> None:
+    with pytest.raises(FetchError) as error:
+        normalize_page_url(url, (ORIGIN,))
+    assert error.value.code == "url_not_allowed"

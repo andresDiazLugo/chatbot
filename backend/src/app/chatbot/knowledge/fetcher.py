@@ -120,6 +120,16 @@ def _checked_parts(url: str, allowed_origins: Sequence[str]) -> tuple[str, str, 
     return scheme, host, port, target
 
 
+def normalize_page_url(url: str, allowed_origins: Sequence[str]) -> str:
+    """The canonical form of a page URL (lowercase scheme and host, no default port, no
+    fragment), if it is on an allowed origin. Raises ``FetchError`` (``url_not_allowed``)."""
+    scheme, host, port, target = _checked_parts(url, allowed_origins)
+    default_port = 443 if scheme == "https" else 80
+    shown_host = f"[{host}]" if ":" in host else host
+    suffix = "" if port == default_port else f":{port}"
+    return f"{scheme}://{shown_host}{suffix}{target}"
+
+
 async def fetch_page(
     url: str,
     allowed_origins: Sequence[str],

@@ -38,6 +38,7 @@ class KnowledgeSource(WorkspaceOwnedModel):
     active_revision: Mapped[int | None]
     draft_revision: Mapped[int | None]
     content_hash: Mapped[str | None]
+    analysis_started_at: Mapped[datetime | None]  # set while ANALYZING; old ones are stale
     analyzed_at: Mapped[datetime | None]
     approved_at: Mapped[datetime | None]
     approved_by: Mapped[UUID | None]

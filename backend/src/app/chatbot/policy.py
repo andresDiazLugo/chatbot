@@ -1,4 +1,4 @@
-"""Who may read and change a workspace's web channels.
+"""Who may read and change a workspace's chatbot settings: web channels and page knowledge.
 
 Checked in the use case path (the admin router calls it first), never by looking at roles
 in route code. A person who is not an active member learns nothing: the workspace does not
