@@ -15,6 +15,8 @@ from fastapi.exceptions import RequestValidationError
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
+from app.chatbot.widget.admin_router import install_error_handlers as install_admin_errors
+from app.chatbot.widget.admin_router import router as widget_admin_router
 from app.chatbot.widget.http import ApiCorsMiddleware
 from app.chatbot.widget.http import install_error_handlers as install_widget_errors
 from app.chatbot.widget.router import router as widget_router
@@ -46,12 +48,13 @@ def create_app() -> FastAPI:
         ApiCorsMiddleware,
         allow_origins=settings.web_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
         expose_headers=["X-Request-ID"],
     )
     install_identity_errors(app)
     install_widget_errors(app)
+    install_admin_errors(app)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     # Platform modules
@@ -61,6 +64,7 @@ def create_app() -> FastAPI:
     # Chatbot core: channel webhooks
     app.include_router(whatsapp_router)
     app.include_router(widget_router)
+    app.include_router(widget_admin_router)
 
     # Micro-apps
     # (none yet)

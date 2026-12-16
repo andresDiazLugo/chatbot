@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from app.chatbot.widget.origin import normalize_origin
 from app.chatbot.widget.pages import PageRule
 from app.chatbot.widget.settings import DEFAULT_SETTINGS, WidgetSettings, parse_settings
 
@@ -128,3 +129,26 @@ def test_page_rule_limits() -> None:
     with pytest.raises(ValidationError):
         PageRule(name="r", url_pattern="/x", suggested_questions=("q",) * 6)
     PageRule(name="r", url_pattern="/x", context="x" * 4000)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://a\x00.com",
+        "https://a\x01.com",
+        "https://shop.example.com\n",
+        " https://shop.example.com",
+        "https://sh op.example.com",
+        "https://sh\top.example.com",
+        "https://shöp.example.com",
+        "https://shop_.example.com/",
+        "https://-shop.example.com",
+    ],
+)
+def test_origin_with_control_or_odd_characters_is_refused(value: str) -> None:
+    assert normalize_origin(value) is None
+
+
+def test_ipv6_and_punycode_origins_still_work() -> None:
+    assert normalize_origin("http://[::1]:5500") == "http://[::1]:5500"
+    assert normalize_origin("https://xn--shp-example.com") == "https://xn--shp-example.com"
