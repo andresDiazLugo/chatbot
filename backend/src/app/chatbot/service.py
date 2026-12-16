@@ -1,8 +1,10 @@
 """Chatbot core business logic: drafts, publishing, channels, and plan limits."""
 
 import json
+import secrets
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +14,7 @@ from app.chatbot import registry
 from app.chatbot.config import ChatbotConfig
 from app.chatbot.contract import (
     MAX_VERSIONS_PER_CHATBOT,
+    AddWebChannel,
     AddWhatsAppChannel,
     ChannelAlreadyRegisteredError,
     ChannelInfo,
@@ -24,17 +27,25 @@ from app.chatbot.contract import (
     ChatbotVersionNotFoundError,
     CreateChatbot,
     NoDraftToPublishError,
+    PageRuleInfo,
     ResolvedChannel,
+    ResolvedWebChannel,
+    TooManyPageRulesError,
     UnknownToolsError,
+    UpdateWebChannel,
     VersionInfo,
     VersionState,
+    WebChannelInfo,
 )
-from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
+from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion, WidgetPageRule
 from app.chatbot.repository import (
     ChatbotChannelRepository,
     ChatbotRepository,
     ChatbotVersionRepository,
+    WidgetPageRuleRepository,
 )
+from app.chatbot.widget.pages import MAX_RULES_PER_CHANNEL, PageRule
+from app.chatbot.widget.settings import WidgetSettings, parse_settings
 from app.modules.plans import contract as plans
 from app.modules.workspaces import contract as workspaces
 from app.shared.locks import lock_workspace_scope
@@ -260,6 +271,170 @@ async def resolve_channel(
     return ResolvedChannel(
         channel_id=channel.id, chatbot_id=channel.chatbot_id, workspace_id=channel.workspace_id
     )
+
+
+def _new_public_key() -> str:
+    return "pk_" + secrets.token_urlsafe(18)
+
+
+def _settings_json(settings: WidgetSettings) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(settings.model_dump_json())
+    return data
+
+
+def _web_info(channel: ChatbotChannel) -> WebChannelInfo:
+    if channel.public_key is None:
+        raise ChannelNotFoundError(f"Channel is not a web channel: {channel.id}")
+    return WebChannelInfo(
+        id=channel.id,
+        workspace_id=channel.workspace_id,
+        chatbot_id=channel.chatbot_id,
+        type=channel.type,
+        external_account_id=channel.external_account_id,
+        status=channel.status,
+        public_key=channel.public_key,
+        allowed_origins=tuple(channel.allowed_origins),
+        settings=parse_settings(channel.settings),
+    )
+
+
+async def add_web_channel(
+    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, data: AddWebChannel
+) -> WebChannelInfo:
+    if await ChatbotRepository(session).get(workspace_id, chatbot_id) is None:
+        raise ChatbotNotFoundError(f"Chatbot not found: {chatbot_id}")
+
+    channels = ChatbotChannelRepository(session)
+    await _lock_and_check_limit(session, workspace_id, CHANNELS_LIMIT, channels.count_active)
+
+    public_key = _new_public_key()
+    channel = ChatbotChannel(
+        workspace_id=workspace_id,
+        chatbot_id=chatbot_id,
+        type=ChannelType.WEB_WIDGET,
+        external_account_id=public_key,
+        public_key=public_key,
+        allowed_origins=list(data.allowed_origins),
+        settings=_settings_json(data.settings),
+        status=ChannelStatus.ACTIVE,
+    )
+    await channels.add(channel)
+    return _web_info(channel)
+
+
+async def _get_web(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, *, for_update: bool = False
+) -> ChatbotChannel:
+    channel = await ChatbotChannelRepository(session).get_web(
+        workspace_id, channel_id, for_update=for_update
+    )
+    if channel is None:
+        raise ChannelNotFoundError(f"Channel not found: {channel_id}")
+    return channel
+
+
+async def get_web_channel(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> WebChannelInfo:
+    return _web_info(await _get_web(session, workspace_id, channel_id))
+
+
+async def update_web_channel(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, data: UpdateWebChannel
+) -> WebChannelInfo:
+    channel = await _get_web(session, workspace_id, channel_id, for_update=True)
+    if data.allowed_origins is not None:
+        channel.allowed_origins = list(data.allowed_origins)
+    if data.settings is not None:
+        channel.settings = _settings_json(data.settings)
+    await session.flush()
+    return _web_info(channel)
+
+
+async def rotate_public_key(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> WebChannelInfo:
+    channel = await _get_web(session, workspace_id, channel_id, for_update=True)
+    channel.public_key = channel.external_account_id = _new_public_key()
+    await session.flush()
+    return _web_info(channel)
+
+
+async def resolve_web_channel(session: AsyncSession, public_key: str) -> ResolvedWebChannel | None:
+    channel = await ChatbotChannelRepository(session).find_by_account(
+        ChannelType.WEB_WIDGET, public_key
+    )
+    if channel is None or channel.status is not ChannelStatus.ACTIVE:
+        return None
+    info = _web_info(channel)
+    return ResolvedWebChannel(
+        channel_id=channel.id,
+        chatbot_id=channel.chatbot_id,
+        workspace_id=channel.workspace_id,
+        public_key=info.public_key,
+        allowed_origins=info.allowed_origins,
+        settings=info.settings,
+    )
+
+
+def _rule_info(rule: WidgetPageRule) -> PageRuleInfo:
+    return PageRuleInfo.model_validate_json(
+        json.dumps(
+            {
+                "id": str(rule.id),
+                "position": rule.position,
+                "name": rule.name,
+                "url_pattern": rule.url_pattern,
+                "enabled": rule.enabled,
+                "triggers": rule.triggers,
+                "greeting": rule.greeting,
+                "suggested_questions": rule.suggested_questions,
+                "context": rule.context,
+            }
+        )
+    )
+
+
+async def list_page_rules(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> list[PageRuleInfo]:
+    await _get_web(session, workspace_id, channel_id)
+    rules = await WidgetPageRuleRepository(session).list_for_channel(workspace_id, channel_id)
+    return [_rule_info(rule) for rule in rules]
+
+
+async def replace_page_rules(
+    session: AsyncSession,
+    workspace_id: UUID,
+    channel_id: UUID,
+    rules: tuple[PageRule, ...],
+) -> list[PageRuleInfo]:
+    if len(rules) > MAX_RULES_PER_CHANNEL:
+        raise TooManyPageRulesError(f"A channel has at most {MAX_RULES_PER_CHANNEL} page rules")
+    await _get_web(session, workspace_id, channel_id, for_update=True)  # serializes replacements
+    repository = WidgetPageRuleRepository(session)
+    await repository.delete_for_channel(workspace_id, channel_id)
+    stored = []
+    for position, rule in enumerate(rules):
+        data = json.loads(rule.model_dump_json())
+        stored.append(
+            await repository.add(
+                WidgetPageRule(
+                    workspace_id=workspace_id,
+                    channel_id=channel_id,
+                    position=position,
+                    name=data["name"],
+                    url_pattern=data["url_pattern"],
+                    enabled=data["enabled"],
+                    triggers=data["triggers"],
+                    greeting=data["greeting"],
+                    suggested_questions=data["suggested_questions"],
+                    context=data["context"],
+                    context_source="MANUAL",
+                )
+            )
+        )
+    return [_rule_info(rule) for rule in stored]
 
 
 def _channel_info(channel: ChatbotChannel) -> ChannelInfo:

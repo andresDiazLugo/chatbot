@@ -1,11 +1,14 @@
 """Management commands for chatbots (no admin HTTP API until authentication exists)."""
 
 import argparse
+import json
 from pathlib import Path
 from uuid import UUID
 
 from app.chatbot import contract
 from app.chatbot.config import ChatbotConfig
+from app.chatbot.widget.pages import PageRule
+from app.chatbot.widget.settings import parse_settings
 from app.shared.database import get_session_factory
 
 
@@ -56,6 +59,35 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     whatsapp.add_argument("--display-phone-number", required=True)
     whatsapp.add_argument("--business-account-id", required=True)
     whatsapp.set_defaults(handler=add_whatsapp_channel)
+
+    web = subparsers.add_parser(
+        "add-web-channel", help="Publish a chatbot as an embeddable web chat"
+    )
+    web.add_argument("--workspace-id", required=True, type=UUID)
+    web.add_argument("--chatbot-id", required=True, type=UUID)
+    web.add_argument(
+        "--origin",
+        required=True,
+        action="append",
+        help="A site allowed to embed it, like https://www.example.com (repeat for more)",
+    )
+    web.set_defaults(handler=add_web_channel)
+
+    widget_settings = subparsers.add_parser(
+        "set-widget-settings", help="Set a web channel's look and behavior from a JSON file"
+    )
+    widget_settings.add_argument("--workspace-id", required=True, type=UUID)
+    widget_settings.add_argument("--channel-id", required=True, type=UUID)
+    widget_settings.add_argument("--file", required=True, type=Path)
+    widget_settings.set_defaults(handler=set_widget_settings)
+
+    page_rules = subparsers.add_parser(
+        "set-page-rules", help="Replace a web channel's page rules from a JSON list file"
+    )
+    page_rules.add_argument("--workspace-id", required=True, type=UUID)
+    page_rules.add_argument("--channel-id", required=True, type=UUID)
+    page_rules.add_argument("--file", required=True, type=Path)
+    page_rules.set_defaults(handler=set_page_rules)
 
     disable = subparsers.add_parser("disable-channel", help="Stop a channel from receiving")
     disable.add_argument("--workspace-id", required=True, type=UUID)
@@ -161,3 +193,39 @@ async def disable_channel(args: argparse.Namespace) -> str:
         channel = await contract.disable_channel(session, args.workspace_id, args.channel_id)
         await session.commit()
     return _describe_channel(channel)
+
+
+async def add_web_channel(args: argparse.Namespace) -> str:
+    data = contract.AddWebChannel(allowed_origins=tuple(args.origin))
+    async with get_session_factory()() as session:
+        channel = await contract.add_web_channel(session, args.workspace_id, args.chatbot_id, data)
+        await session.commit()
+    return (
+        f"Web channel {channel.id} for {', '.join(channel.allowed_origins)}\n"
+        f"Public key: {channel.public_key}"
+    )
+
+
+async def set_widget_settings(args: argparse.Namespace) -> str:
+    settings = parse_settings(json.loads(args.file.read_text()))
+    async with get_session_factory()() as session:
+        await contract.update_web_channel(
+            session,
+            args.workspace_id,
+            args.channel_id,
+            contract.UpdateWebChannel(settings=settings),
+        )
+        await session.commit()
+    return f"Widget settings saved for channel {args.channel_id}"
+
+
+async def set_page_rules(args: argparse.Namespace) -> str:
+    rules = tuple(
+        PageRule.model_validate_json(json.dumps(item)) for item in json.loads(args.file.read_text())
+    )
+    async with get_session_factory()() as session:
+        saved = await contract.replace_page_rules(
+            session, args.workspace_id, args.channel_id, rules
+        )
+        await session.commit()
+    return f"{len(saved)} page rules saved for channel {args.channel_id}"

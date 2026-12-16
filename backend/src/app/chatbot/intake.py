@@ -8,6 +8,7 @@ Two steps, so a webhook can acknowledge quickly:
    Every reply attempt is an execution, with its route, usage, and events.
 """
 
+import asyncio
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +30,14 @@ _CONTACT_CHANNELS = {
         contacts.IdentityLevel.VERIFIED,  # WhatsApp delivers the sender's phone number
         contacts.VerificationMethod.CHANNEL,
     ),
+    ChannelType.WEB_WIDGET: (
+        contacts.ContactChannel.WEB_WIDGET,
+        contacts.IdentityLevel.ANONYMOUS,  # a visitor token proves continuity, not who they are
+        None,
+    ),
 }
+
+FALLBACK_TEXT = "Sorry, I couldn't answer right now. Please try again in a moment."
 
 
 class InboundMessage(Contract):
@@ -39,6 +47,7 @@ class InboundMessage(Contract):
     sender_name: str
     provider_message_id: str
     text: str
+    page_context: str | None = None  # what the visitor is looking at, from the channel
 
 
 class PendingReply(Contract):
@@ -51,6 +60,7 @@ class PendingReply(Contract):
     recipient_id: str
     contact: contacts.ContactInfo
     text: str
+    page_context: str | None = None
 
 
 async def receive(session: AsyncSession, message: InboundMessage) -> PendingReply | None:
@@ -95,6 +105,7 @@ async def receive(session: AsyncSession, message: InboundMessage) -> PendingRepl
         recipient_id=message.sender_id,
         contact=contact,
         text=message.text,
+        page_context=message.page_context,
     )
 
 
@@ -113,20 +124,7 @@ async def deliver_reply(
     )
     await session.commit()
 
-    reply = await ask_responder(
-        session,
-        responder,
-        ReplyContext(
-            workspace_id=workspace_id,
-            chatbot_id=pending.chatbot_id,
-            conversation_id=pending.conversation_id,
-            contact_id=pending.contact.id,
-            execution_id=execution_id,
-            channel=pending.channel,
-            identity_level=pending.contact.identity_level,
-            text=pending.text,
-        ),
-    )
+    reply = await ask_responder(session, responder, _reply_context(pending, execution_id))
 
     outcome = ExecutionStatus.FAILED if reply.failed else ExecutionStatus.SUCCEEDED
     if reply.text is None:
@@ -158,6 +156,73 @@ async def deliver_reply(
         session, workspace_id, execution_id, "message.sent", {"message_id": str(message.id)}
     )
     await finish_reply(session, workspace_id, execution_id, outcome, reply)
+    return sent
+
+
+def _reply_context(pending: PendingReply, execution_id: UUID) -> ReplyContext:
+    return ReplyContext(
+        workspace_id=pending.workspace_id,
+        chatbot_id=pending.chatbot_id,
+        conversation_id=pending.conversation_id,
+        contact_id=pending.contact.id,
+        execution_id=execution_id,
+        channel=pending.channel,
+        identity_level=pending.contact.identity_level,
+        text=pending.text,
+        page_context=pending.page_context,
+    )
+
+
+class _Timeboxed:
+    """Gives up on a slow responder, so a visitor waiting on a response is never left hanging."""
+
+    def __init__(self, responder: Responder, timeout_seconds: float) -> None:
+        self._responder = responder
+        self._timeout = timeout_seconds
+
+    async def respond(self, session: AsyncSession, context: ReplyContext) -> Reply:
+        return await asyncio.wait_for(self._responder.respond(session, context), self._timeout)
+
+
+async def reply_inline(
+    session: AsyncSession, pending: PendingReply, responder: Responder, *, timeout_seconds: float
+) -> conversations.MessageInfo | None:
+    """Answer a received message for a caller that waits on its own HTTP response.
+
+    Nothing is sent: the response is the delivery, so the reply is stored as ``SENT``. A
+    responder failure or timeout finishes the execution as ``FAILED`` and the visitor gets
+    ``FALLBACK_TEXT``. ``None`` means the responder chose to send nothing.
+    """
+    workspace_id = pending.workspace_id
+    execution_id = await executions.start_execution(
+        session, workspace_id, pending.conversation_id, pending.message_id
+    )
+    await session.commit()
+
+    try:
+        reply = await ask_responder(
+            session, _Timeboxed(responder, timeout_seconds), _reply_context(pending, execution_id)
+        )
+    except Exception:
+        # ask_responder recorded the failure and finished the execution.
+        return await _store_sent(session, pending, FALLBACK_TEXT)
+
+    outcome = ExecutionStatus.FAILED if reply.failed else ExecutionStatus.SUCCEEDED
+    message = None if reply.text is None else await _store_sent(session, pending, reply.text)
+    await finish_reply(session, workspace_id, execution_id, outcome, reply)
+    return message
+
+
+async def _store_sent(
+    session: AsyncSession, pending: PendingReply, text: str
+) -> conversations.MessageInfo:
+    stored = await conversations.record_outbound_message(
+        session, pending.workspace_id, pending.conversation_id, conversations.TextContent(text=text)
+    )
+    sent = await conversations.mark_message_sent(
+        session, pending.workspace_id, stored.id, f"web:{stored.id}"
+    )
+    await session.commit()
     return sent
 
 

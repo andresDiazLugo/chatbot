@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select
 
 from app.chatbot.contract import ChannelStatus, ChannelType, ChatbotStatus, VersionState
-from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion
+from app.chatbot.models import Chatbot, ChatbotChannel, ChatbotVersion, WidgetPageRule
 from app.shared.repository import BaseRepository
 
 
@@ -109,5 +109,41 @@ class ChatbotChannelRepository(BaseRepository[ChatbotChannel]):
             select(ChatbotChannel).where(
                 ChatbotChannel.type == channel_type,
                 ChatbotChannel.external_account_id == external_account_id,
+            )
+        )
+
+    async def get_web(
+        self, workspace_id: UUID, channel_id: UUID, *, for_update: bool = False
+    ) -> ChatbotChannel | None:
+        """A web widget channel of the workspace; ``None`` for any other type or workspace."""
+        statement = select(ChatbotChannel).where(
+            ChatbotChannel.id == channel_id,
+            ChatbotChannel.workspace_id == workspace_id,
+            ChatbotChannel.type == ChannelType.WEB_WIDGET,
+        )
+        if for_update:
+            statement = statement.with_for_update()
+        return await self.session.scalar(statement)
+
+
+class WidgetPageRuleRepository(BaseRepository[WidgetPageRule]):
+    model = WidgetPageRule
+
+    async def list_for_channel(self, workspace_id: UUID, channel_id: UUID) -> list[WidgetPageRule]:
+        result = await self.session.scalars(
+            select(WidgetPageRule)
+            .where(
+                WidgetPageRule.workspace_id == workspace_id,
+                WidgetPageRule.channel_id == channel_id,
+            )
+            .order_by(WidgetPageRule.position)
+        )
+        return list(result)
+
+    async def delete_for_channel(self, workspace_id: UUID, channel_id: UUID) -> None:
+        await self.session.execute(
+            delete(WidgetPageRule).where(
+                WidgetPageRule.workspace_id == workspace_id,
+                WidgetPageRule.channel_id == channel_id,
             )
         )

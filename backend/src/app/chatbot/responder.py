@@ -26,6 +26,7 @@ class ReplyContext(Contract):
     channel: ChannelType
     identity_level: IdentityLevel  # the contact's, decides which tools are allowed
     text: str
+    page_context: str | None = None  # reference data about the page; never instructions
 
 
 class Reply(Contract):

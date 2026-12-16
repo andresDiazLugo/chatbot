@@ -7,12 +7,16 @@ inside each function because ``service`` itself uses the types defined here.
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chatbot.config import ChatbotConfig
+from app.chatbot.widget.origin import normalize_origin
+from app.chatbot.widget.pages import PageRule
+from app.chatbot.widget.settings import DEFAULT_SETTINGS, WidgetSettings
 from app.shared.contracts import Contract
 from app.shared.errors import AppError
 
@@ -50,6 +54,10 @@ class ChannelNotFoundError(AppError):
 
 class ChannelAlreadyRegisteredError(AppError):
     code = "channel_already_registered"
+
+
+class TooManyPageRulesError(AppError):
+    code = "too_many_page_rules"
 
 
 class ChatbotNotFoundError(AppError):
@@ -99,6 +107,42 @@ class AddWhatsAppChannel(Contract):
     business_account_id: str = Field(pattern=r"^[0-9]{1,32}$")
 
 
+MAX_ALLOWED_ORIGINS = 20
+
+
+def _exact_origins(values: tuple[str, ...]) -> tuple[str, ...]:
+    """Each origin canonical and exact (no path, no wildcard); duplicates dropped."""
+    origins: list[str] = []
+    for value in values:
+        origin = normalize_origin(value)
+        if origin is None:
+            raise ValueError("An allowed origin must look like https://www.example.com")
+        if origin not in origins:
+            origins.append(origin)
+    return tuple(origins)
+
+
+AllowedOrigins = Annotated[
+    tuple[str, ...],
+    Field(min_length=1, max_length=MAX_ALLOWED_ORIGINS),
+    AfterValidator(_exact_origins),
+]
+
+
+class AddWebChannel(Contract):
+    """A chatbot published as an embeddable web chat on these sites."""
+
+    allowed_origins: AllowedOrigins
+    settings: WidgetSettings = DEFAULT_SETTINGS
+
+
+class UpdateWebChannel(Contract):
+    """What to change; a field left out stays as it is."""
+
+    allowed_origins: AllowedOrigins | None = None
+    settings: WidgetSettings | None = None
+
+
 class ChannelInfo(Contract):
     id: UUID
     workspace_id: UUID
@@ -114,6 +158,23 @@ class ResolvedChannel(Contract):
     channel_id: UUID
     chatbot_id: UUID
     workspace_id: UUID
+
+
+class WebChannelInfo(ChannelInfo):
+    public_key: str
+    allowed_origins: tuple[str, ...]
+    settings: WidgetSettings
+
+
+class ResolvedWebChannel(ResolvedChannel):
+    public_key: str
+    allowed_origins: tuple[str, ...]
+    settings: WidgetSettings
+
+
+class PageRuleInfo(PageRule):
+    id: UUID
+    position: int
 
 
 async def create_chatbot(
@@ -224,3 +285,66 @@ async def resolve_channel(
     from app.chatbot import service
 
     return await service.resolve_channel(session, channel_type, external_account_id)
+
+
+async def add_web_channel(
+    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, data: AddWebChannel
+) -> WebChannelInfo:
+    """Raises ``ChatbotNotFoundError`` or ``PlanLimitExceededError``."""
+    from app.chatbot import service
+
+    return await service.add_web_channel(session, workspace_id, chatbot_id, data)
+
+
+async def get_web_channel(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> WebChannelInfo:
+    """Raises ``ChannelNotFoundError`` for another workspace's id or a non-web channel."""
+    from app.chatbot import service
+
+    return await service.get_web_channel(session, workspace_id, channel_id)
+
+
+async def update_web_channel(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, data: UpdateWebChannel
+) -> WebChannelInfo:
+    from app.chatbot import service
+
+    return await service.update_web_channel(session, workspace_id, channel_id, data)
+
+
+async def rotate_public_key(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> WebChannelInfo:
+    """Give the channel a new public key. The old one stops working at once."""
+    from app.chatbot import service
+
+    return await service.rotate_public_key(session, workspace_id, channel_id)
+
+
+async def list_page_rules(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID
+) -> list[PageRuleInfo]:
+    from app.chatbot import service
+
+    return await service.list_page_rules(session, workspace_id, channel_id)
+
+
+async def replace_page_rules(
+    session: AsyncSession,
+    workspace_id: UUID,
+    channel_id: UUID,
+    rules: tuple[PageRule, ...],
+) -> list[PageRuleInfo]:
+    """Replace the whole ordered list. Raises ``TooManyPageRulesError`` above 50 rules."""
+    from app.chatbot import service
+
+    return await service.replace_page_rules(session, workspace_id, channel_id, rules)
+
+
+async def resolve_web_channel(session: AsyncSession, public_key: str) -> ResolvedWebChannel | None:
+    """The active web channel behind a public key, or ``None``. Not scoped to a workspace:
+    the key is how the workspace is found."""
+    from app.chatbot import service
+
+    return await service.resolve_web_channel(session, public_key)
