@@ -3,6 +3,13 @@
 .env.*
 !.env.example
 
+# JavaScript / frontend dependencies and tooling
+node_modules/
+.pnpm-store/
+.vite/
+*.tsbuildinfo
+*.log
+
 # Python
 __pycache__/
 *.py[cod]
@@ -14,6 +21,7 @@ __pycache__/
 htmlcov/
 dist/
 build/
+coverage/
 
 # Editors and OS
 .idea/
