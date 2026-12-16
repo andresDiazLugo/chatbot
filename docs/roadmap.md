@@ -28,6 +28,8 @@ Build in vertical slices. Each step ends with something the two of us can use en
 
 Two developers as the only users. Chatbots are configured through the backend API (OpenAPI docs) or seed data until the dashboard exists; the frontend developer builds the user app and dashboard in parallel.
 
+**Order of work (changed 2026-12-16).** The embeddable web chat is the priority channel, so step 3 comes right after step 1, then step 2, then step 4. Step numbers stay as they are so links keep working. The live WhatsApp test with a Meta number moves to the very end: the WhatsApp channel is built, but connecting it is the last channel to be put in front of people.
+
 ### Step 1: chatbot core + WhatsApp
 
 Outcome: we write to our WhatsApp number and a configured chatbot answers.
@@ -55,9 +57,9 @@ Outcome: from WhatsApp we book, confirm, and complete an appointment, and see th
 - Both micro-apps exposed to the chatbot through their manifests.
 - Google Calendar / Meet connector for appointments (Google app in testing mode).
 
-### Step 3: embeddable web chat
+### Step 3: embeddable web chat (next)
 
-Outcome: a script tag on any test page talks to the same chatbot.
+Outcome: a script tag on any test page talks to the same chatbot, with the look and behavior the tenant chose. Designed in two projects: the [widget channel](superpowers/specs/2026-12-16-web-chat-widget-design.md), then page knowledge (an AI analyzer that fills the per-page context).
 
 - `WEB_WIDGET` channel: public key, allowed origins, rate and size limits.
 - Streaming responses (SSE).
