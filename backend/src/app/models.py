@@ -11,4 +11,5 @@ import app.modules.conversations.models
 import app.modules.executions.models
 import app.modules.identity.models
 import app.modules.plans.models
-import app.modules.workspaces.models  # noqa: F401
+import app.modules.workspaces.models
+import app.shared.ratelimit  # noqa: F401

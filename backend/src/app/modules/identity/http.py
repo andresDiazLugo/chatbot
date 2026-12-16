@@ -1,7 +1,6 @@
 """HTTP plumbing for authentication: cookie, client IP, CSRF check and the auth dependency."""
 
 import hmac
-import ipaddress
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -26,6 +25,7 @@ from app.modules.identity.contract import (
 from app.modules.identity.passwords import WeakPasswordError
 from app.shared.database import get_session
 from app.shared.errors import AppError
+from app.shared.http import client_ip as client_ip  # re-exported for existing callers
 
 _COOKIE = "mh_session"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -78,43 +78,6 @@ def clear_session_cookie(response: Response, settings: Settings) -> None:
 
 
 # --------------------------------------------------------------------- client IP
-
-
-def _trusted(address: str, networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> bool:
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return False
-    return any(ip in network for network in networks)
-
-
-def client_ip(request: Request, settings: Settings) -> str | None:
-    """The socket peer, or behind a trusted proxy the rightmost untrusted forwarded address.
-
-    A forwarded header from any other peer is ignored: trusting it would let anyone dodge
-    the IP limits.
-    """
-    if request.client is None:
-        return None
-    peer = request.client.host
-    networks = []
-    for entry in settings.trusted_proxy_ips:
-        try:
-            networks.append(ipaddress.ip_network(entry, strict=False))
-        except ValueError:
-            continue
-    if not _trusted(peer, networks):
-        return peer
-    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
-    for part in reversed([item.strip() for item in forwarded.split(",")]):
-        if not part or _trusted(part, networks):
-            continue
-        try:
-            ipaddress.ip_address(part)
-        except ValueError:
-            return peer  # garbage in the header: do not trust any of it
-        return part
-    return peer
 
 
 def request_meta(request: Request, settings: Settings) -> RequestMeta:

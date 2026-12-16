@@ -16,6 +16,7 @@ Any change to a foundational decision is recorded here as a short Architecture D
 | [0008](0008-chatbot-platform-core.md) | The chatbot is the product core | Accepted |
 | [0009](0009-llm-provider.md) | OpenAI as the LLM provider | Accepted |
 | [0010](0010-own-authentication.md) | Our own authentication in the backend | Accepted |
+| [0011](0011-web-chat-widget.md) | The embeddable web chat widget | Accepted |
 
 ## Open decisions register
 

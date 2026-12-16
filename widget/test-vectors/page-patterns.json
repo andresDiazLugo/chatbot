@@ -1,0 +1,19 @@
+{
+  "description": "Shared by the backend (pytest) and the script (vitest). Patterns match the URL path only: case-sensitive, trailing slash ignored, '*' inside one segment, '**' across segments, no wildcard means exact path.",
+  "cases": [
+    {"name": "exact path", "pattern": "/services", "path": "/services", "match": true},
+    {"name": "exact path other", "pattern": "/services", "path": "/pricing", "match": false},
+    {"name": "trailing slash on the page", "pattern": "/services", "path": "/services/", "match": true},
+    {"name": "trailing slash on the pattern", "pattern": "/services/", "path": "/services", "match": true},
+    {"name": "root", "pattern": "/", "path": "/", "match": true},
+    {"name": "root does not match others", "pattern": "/", "path": "/services", "match": false},
+    {"name": "star inside one segment", "pattern": "/blog/*", "path": "/blog/post-1", "match": true},
+    {"name": "star does not cross segments", "pattern": "/blog/*", "path": "/blog/2026/post-1", "match": false},
+    {"name": "double star crosses segments", "pattern": "/blog/**", "path": "/blog/2026/post-1", "match": true},
+    {"name": "double star needs the prefix slash", "pattern": "/services/**", "path": "/services", "match": false},
+    {"name": "star in the middle", "pattern": "/shop/*/details", "path": "/shop/shoes/details", "match": true},
+    {"name": "case sensitive", "pattern": "/Services", "path": "/services", "match": false},
+    {"name": "regex characters are literal", "pattern": "/a.b", "path": "/aXb", "match": false},
+    {"name": "regex characters literal match", "pattern": "/a.b", "path": "/a.b", "match": true}
+  ]
+}

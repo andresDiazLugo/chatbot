@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.chatbot.contract import ChannelStatus, ChannelType, ChatbotStatus, VersionState
@@ -52,7 +53,8 @@ class ChatbotVersion(WorkspaceOwnedModel):
 class ChatbotChannel(WorkspaceOwnedModel):
     """Where a chatbot is published. Incoming messages resolve channel -> chatbot -> workspace.
 
-    Web widget columns (public key, allowed origins) arrive with that channel in MVP step 3.
+    A web widget channel also has a public key (not a secret) and the origins allowed to
+    embed it.
     """
 
     __tablename__ = "chatbot_channels"
@@ -63,5 +65,34 @@ class ChatbotChannel(WorkspaceOwnedModel):
     external_account_id: Mapped[str | None]
     settings: Mapped[dict[str, Any]]
     secret_id: Mapped[UUID | None]  # provider token, by reference (SecretVault, later)
+    public_key: Mapped[str | None] = mapped_column(unique=True)  # web widget only
+    allowed_origins: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
     status: Mapped[ChannelStatus] = mapped_column(str_enum(ChannelStatus))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class WidgetPageRule(WorkspaceOwnedModel):
+    """A web widget rule for the pages whose path matches ``url_pattern``.
+
+    The first rule by ``position`` that matches wins. ``context`` stays on the server: it
+    is given to the chatbot as reference data and never sent to the browser.
+    """
+
+    __tablename__ = "widget_page_rules"
+    __table_args__ = (UniqueConstraint("channel_id", "position"),)
+
+    channel_id: Mapped[UUID] = mapped_column(
+        ForeignKey("chatbot_channels.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    name: Mapped[str]
+    url_pattern: Mapped[str]
+    enabled: Mapped[bool] = mapped_column(default=True)
+    triggers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    greeting: Mapped[str | None]
+    suggested_questions: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    context: Mapped[str] = mapped_column(default="")
+    context_source: Mapped[str] = mapped_column(default="MANUAL")  # MANUAL now, ANALYZED later
     created_at: Mapped[datetime] = created_at_column()
