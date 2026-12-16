@@ -76,6 +76,10 @@ Follow [GIT_POLICY.md](GIT_POLICY.md): an issue for every piece of work, one bra
 
 Prioritize: domain unit tests, use-case tests, API integration tests, authorization tests, **cross-workspace isolation tests** (including guessed IDs), tool schema validation, secret handling, handoff state transitions, event ordering, and job idempotency.
 
+## Run the whole stack
+
+`make dev` (macOS, Linux) or `.\scripts\dev.ps1` (Windows) from the repository root starts PostgreSQL, Mailpit, the API and the dashboard. Details in the [README](README.md#run-everything).
+
 ## Commands (run inside `backend/`)
 
 ```bash

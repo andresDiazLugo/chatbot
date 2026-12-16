@@ -43,6 +43,25 @@ Two developers as the only users, in four steps ([roadmap](docs/roadmap.md)):
 
 Everything is open source and free to self-host.
 
+## Run everything
+
+One command from the repository root starts PostgreSQL and Mailpit (Docker), the API and the dashboard. Ctrl+C stops the API and the dashboard; the Docker services keep running.
+
+| Your system | Command |
+|---|---|
+| macOS, Linux | `make dev` |
+| Windows (PowerShell) | `.\scripts\dev.ps1` |
+
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/) and [pnpm](https://pnpm.io/installation) (with Node.js). The first time, create the backend configuration with `cd backend && uv run python -m app.cli setup`; the command stops and tells you if `backend/.env` is missing. The dashboard installs its dependencies on the first run.
+
+| What | Where |
+|---|---|
+| API and its docs | <http://localhost:8000>, <http://localhost:8000/docs> |
+| Dashboard | <http://localhost:5173> (it talks to the API through `VITE_API_URL`, set by the command) |
+| Emails caught in development | <http://localhost:8025> |
+
+Other commands: `make db` (only Docker services), `make stop` (stop them), `make backend`, `make dashboard`, `make help`. To use another API port: `make dev API_PORT=8001` or `.\scripts\dev.ps1 -ApiPort 8001` (the dashboard only accepts calls from the origins in `WEB_ORIGINS`, so keep its port at 5173).
+
 ## Repository
 
 | Path | Contents |
