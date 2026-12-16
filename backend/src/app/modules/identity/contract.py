@@ -5,6 +5,7 @@ The functions delegate to ``service``. It is imported inside each function becau
 """
 
 import re
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.shared.contracts import Contract
 from app.shared.errors import AppError
-from app.shared.mail import Mailer
+from app.shared.mail import EmailMessage, Mailer
 
 
 class UserStatus(StrEnum):
@@ -161,18 +162,43 @@ class SessionNotFoundError(AppError):
     code = "session_not_found"
 
 
+@dataclass(frozen=True, repr=False)
+class PendingEmail:
+    """An email that a use case decided to send but has not sent.
+
+    The caller sends it after it has answered the client (``deliver_email``), so the
+    response time never depends on the mail server. ``repr`` hides the message: it holds
+    a one-time token.
+    """
+
+    message: EmailMessage
+    user_id: UUID | None
+    kind: str
+
+    def __repr__(self) -> str:
+        return f"PendingEmail(kind={self.kind!r})"
+
+
 async def register(
     session: AsyncSession,
-    mailer: Mailer,
     data: Register,
     meta: RequestMeta,
     settings: Settings,
     *,
     now: datetime | None = None,
-) -> None:
+) -> PendingEmail | None:
     from app.modules.identity import auth
 
-    await auth.register(session, mailer, data, meta, settings, now=now)
+    return await auth.register(session, data, meta, settings, now=now)
+
+
+async def deliver_email(
+    session: AsyncSession, mailer: Mailer, pending: PendingEmail, meta: RequestMeta | None
+) -> None:
+    """Send a pending email. A failure is logged and recorded, never raised."""
+    from app.modules.identity import auth
+
+    await auth.deliver_email(session, mailer, pending, meta)
 
 
 async def verify_email(session: AsyncSession, token: str, *, now: datetime | None = None) -> None:
@@ -256,3 +282,46 @@ async def suspend_user(
     from app.modules.identity import auth
 
     await auth.suspend_user(session, user_id, now=now)
+
+
+async def forgot_password(
+    session: AsyncSession,
+    email: str,
+    meta: RequestMeta,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> PendingEmail | None:
+    from app.modules.identity import auth
+
+    return await auth.forgot_password(session, email, meta, settings, now=now)
+
+
+async def reset_password(
+    session: AsyncSession,
+    token: str,
+    new_password: str,
+    meta: RequestMeta,
+    *,
+    now: datetime | None = None,
+) -> None:
+    from app.modules.identity import auth
+
+    await auth.reset_password(session, token, new_password, meta, now=now)
+
+
+async def change_password(
+    session: AsyncSession,
+    auth_user: AuthenticatedUser,
+    current_password: str,
+    new_password: str,
+    meta: RequestMeta,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> None:
+    from app.modules.identity import auth
+
+    await auth.change_password(
+        session, auth_user, current_password, new_password, meta, settings, now=now
+    )

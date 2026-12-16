@@ -41,7 +41,7 @@ from app.modules.identity.models import (
 from app.modules.identity.passwords import WeakPasswordError
 from app.modules.identity.throttle import policies, record_failure, throttle_key
 from app.modules.identity.tokens import hash_token
-from tests.fakes.mailer import FakeMailer
+from tests.fakes.mailer import FakeMailer, register_and_deliver
 
 pytestmark = pytest.mark.integration
 
@@ -68,7 +68,7 @@ async def _register(
     meta: RequestMeta = META,
     now: datetime = T0,
 ) -> None:
-    await contract.register(db, mailer, _register_data(email, password), meta, SETTINGS, now=now)
+    await register_and_deliver(db, mailer, _register_data(email, password), meta, SETTINGS, now=now)
 
 
 async def _verified(
@@ -834,7 +834,7 @@ async def test_concurrent_registrations_leave_one_unused_verification_token() ->
 
     async def register_once(ip: str) -> None:
         async with AsyncSession(engine) as session:
-            await contract.register(
+            await register_and_deliver(
                 session, mailer, _register_data(email), _meta(ip), SETTINGS, now=T0
             )
 
@@ -983,8 +983,38 @@ async def test_verify_racing_register_resend_does_not_deadlock() -> None:
     async def issue(engine: AsyncEngine, email: str, user_id: UUID) -> None:
         del user_id
         async with AsyncSession(engine) as session:
-            await contract.register(
+            await register_and_deliver(
                 session, FakeMailer(), _register_data(email), _meta(_RACE_IP), SETTINGS, now=T0
             )
 
     await _race_verify_against_issuer(issue)
+
+
+async def test_parallel_registrations_from_one_ip_send_exactly_10_emails() -> None:
+    engine = create_async_engine(str(SETTINGS.database_url), poolclass=NullPool)
+    ip = "10.78.0.1"
+    throttle = throttle_key("register-ip", ip)
+    emails = [f"{uuid4()}@mail.com" for _ in range(12)]
+    mailer = FakeMailer()
+
+    async def register_once(email: str) -> None:
+        async with AsyncSession(engine) as session:
+            await register_and_deliver(
+                session, mailer, _register_data(email), _meta(ip), SETTINGS, now=T0
+            )
+
+    try:
+        await asyncio.wait_for(asyncio.gather(*(register_once(e) for e in emails)), 30)
+
+        assert len(mailer.sent) == 10
+        async with AsyncSession(engine) as session:
+            counted = (
+                await session.execute(
+                    select(AuthThrottle.failures).where(AuthThrottle.key == throttle)
+                )
+            ).scalar_one()
+        assert counted == 10  # over-limit attempts roll back: the counter never passes the limit
+    finally:
+        for email in emails:
+            await _purge_user(engine, email, [throttle])
+        await engine.dispose()

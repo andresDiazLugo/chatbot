@@ -133,7 +133,7 @@ ON CONFLICT (key) DO UPDATE SET
     window_started_at = {_NEW_STARTED},
     blocked_until = {_blocked_until_sql(f"({_NEW_FAILURES})", f"({_NEW_STARTED})")},
     updated_at = {_NOW}
-RETURNING blocked_until
+RETURNING blocked_until, failures
 """  # noqa: S608
 
 _RECORD_FAILURE = text(RECORD_FAILURE_SQL).bindparams(
@@ -149,10 +149,9 @@ _RECORD_FAILURE = text(RECORD_FAILURE_SQL).bindparams(
 )
 
 
-async def record_failure(
+async def _record(
     session: AsyncSession, key: str, policy: ThrottlePolicy, now: datetime
-) -> datetime | None:
-    """Count one failure and return the new ``blocked_until``, if any. Does not commit."""
+) -> tuple[datetime | None, int]:
     result = await session.execute(
         _RECORD_FAILURE,
         {
@@ -167,8 +166,29 @@ async def record_failure(
             "until_window_end": policy.until_window_end,
         },
     )
-    blocked: datetime | None = result.scalar_one()
+    blocked, failures = result.one()
+    return blocked, failures
+
+
+async def record_failure(
+    session: AsyncSession, key: str, policy: ThrottlePolicy, now: datetime
+) -> datetime | None:
+    """Count one failure and return the new ``blocked_until``, if any. Does not commit."""
+    blocked, _ = await _record(session, key, policy, now)
     return blocked
+
+
+async def record_attempt(
+    session: AsyncSession, key: str, policy: ThrottlePolicy, now: datetime
+) -> int:
+    """Count one attempt and return the new count in the current window. Does not commit.
+
+    The count comes from the same atomic statement as ``record_failure``, so of N parallel
+    attempts exactly one sees each of 1..N; a caller that acts only when the count is
+    ``<= policy.max_failures`` lets exactly ``max_failures`` through, however they interleave.
+    """
+    _, failures = await _record(session, key, policy, now)
+    return failures
 
 
 async def clear(session: AsyncSession, key: str) -> None:
