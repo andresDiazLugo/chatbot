@@ -17,6 +17,7 @@ Any change to a foundational decision is recorded here as a short Architecture D
 | [0009](0009-llm-provider.md) | OpenAI as the LLM provider | Accepted |
 | [0010](0010-own-authentication.md) | Our own authentication in the backend | Accepted |
 | [0011](0011-web-chat-widget.md) | The embeddable web chat widget | Accepted |
+| [0012](0012-page-knowledge.md) | Page knowledge: extracted by a model, approved by a person, found by topic | Accepted |
 
 ## Open decisions register
 

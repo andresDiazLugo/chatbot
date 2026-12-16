@@ -88,7 +88,7 @@ A chunk is searchable only when its source's `active_revision` equals its `revis
 4. **Extract section by section:** split the text at headings into sections of at most about 6,000 characters (at most 8). One model call per section; each returns a JSON list of `{heading, text}` facts, validated against a strict schema (at most 12 per section, text at most 1,500 characters, nothing else accepted). Events: `section` (index of total), then one `chunk` event per validated piece, written to the draft as it arrives.
 5. **Finish:** status `DRAFT`, event `done` with the source id, chunk count and cost. Any failure ends with an `error` event, and the draft revision is deleted.
 
-Event names and payloads: `started {url}`, `fetching`, `fetched {bytes}`, `reading {title, characters}`, `section {index, total}`, `chunk {id, heading, text}`, `done {source_id, chunks, cost_micro_usd}`, `error {code, message}`. Error codes: `url_not_allowed`, `fetch_failed`, `not_html`, `too_large`, `no_readable_text`, `model_failed`, `limit_reached`, `cancelled`.
+Event names and payloads: `started {url}`, `fetching`, `fetched {bytes}`, `reading {title, characters}`, `section {index, total}`, `chunk {id, heading, text}`, `done {source_id, chunks, cost_micro_usd}`, `error {code, message}`. Error codes: `url_not_allowed`, `fetch_failed`, `not_html`, `too_large`, `no_readable_text`, `model_unavailable` (no model key configured), `model_failed`, `limit_reached`, `analysis_in_progress` (the same URL is already being analyzed), `cancelled`.
 
 ### The fetcher (the part most likely to hurt)
 

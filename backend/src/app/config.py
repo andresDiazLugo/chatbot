@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     widget_new_visitors_per_ip_per_hour: int = Field(10, ge=1)
     widget_new_visitors_per_channel_per_day: int = Field(500, ge=1)
 
+    # Page knowledge (the page analyzer).
+    knowledge_analyses_per_hour: int = Field(20, ge=1)  # per workspace
+    knowledge_fetch_timeout_seconds: float = Field(10.0, gt=0)
+    knowledge_max_page_bytes: int = Field(2 * 1024 * 1024, ge=1024)
+    knowledge_max_sections: int = Field(8, ge=1, le=20)
+
 
 @lru_cache
 def get_settings() -> Settings:

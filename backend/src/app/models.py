@@ -5,6 +5,7 @@ Services import their models lazily, so the entry points (``main.py``, ``cli.py`
 Alembic import this file to load every model up front. Add each new ``models.py`` here.
 """
 
+import app.chatbot.knowledge.models
 import app.chatbot.models
 import app.modules.contacts.models
 import app.modules.conversations.models
