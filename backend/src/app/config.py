@@ -4,6 +4,7 @@ A missing or invalid value stops the application before it serves any request.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, HttpUrl, PostgresDsn, SecretStr
@@ -53,6 +54,14 @@ class Settings(BaseSettings):
     public_web_url: HttpUrl = HttpUrl("http://localhost:5173")
     web_origins: list[str] = ["http://localhost:5173"]
     trusted_proxy_ips: list[str] = []
+
+    # Web chat widget (public API and script).
+    widget_dist_dir: Path = Path("../widget/dist")  # where `npm run build` writes widget.js
+    widget_reply_timeout_seconds: float = Field(25.0, gt=0)
+    widget_ip_per_minute: int = Field(120, ge=1)
+    widget_visitor_per_minute: int = Field(15, ge=1)
+    widget_new_visitors_per_ip_per_hour: int = Field(10, ge=1)
+    widget_new_visitors_per_channel_per_day: int = Field(500, ge=1)
 
 
 @lru_cache

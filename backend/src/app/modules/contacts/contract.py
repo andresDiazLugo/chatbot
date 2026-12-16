@@ -80,3 +80,12 @@ async def get_contact(
     from app.modules.contacts import service
 
     return await service.get_contact(session, workspace_id, contact_id)
+
+
+async def find_contact(
+    session: AsyncSession, workspace_id: UUID, channel: ContactChannel, external_id: str
+) -> ContactInfo | None:
+    """The contact behind an identity, or ``None``. Never creates one."""
+    from app.modules.contacts import service
+
+    return await service.find_contact(session, workspace_id, channel, external_id)

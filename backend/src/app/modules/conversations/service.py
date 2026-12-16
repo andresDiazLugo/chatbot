@@ -17,6 +17,7 @@ from app.modules.conversations.contract import (
     InboundResult,
     MessageInfo,
     RecordInboundMessage,
+    ReplyLookup,
     TextContent,
 )
 from app.modules.conversations.models import Conversation, Message
@@ -153,6 +154,37 @@ async def _get_outbound(session: AsyncSession, workspace_id: UUID, message_id: U
     if message is None or message.direction is not Direction.OUTBOUND:
         raise ConversationNotFoundError(f"Outbound message not found: {message_id}")
     return message
+
+
+async def find_open_conversation(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, party_external_id: str
+) -> UUID | None:
+    conversation = await ConversationRepository(session).find_open(
+        workspace_id, channel_id, party_external_id
+    )
+    return None if conversation is None else conversation.id
+
+
+async def find_reply_to(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, provider_message_id: str
+) -> ReplyLookup:
+    received = await MessageRepository(session).find_by_provider_id(
+        workspace_id, channel_id, provider_message_id
+    )
+    if received is None:
+        return ReplyLookup(found=False)
+    reply = await session.scalar(
+        select(Message)
+        .where(
+            Message.workspace_id == workspace_id,
+            Message.conversation_id == received.conversation_id,
+            Message.direction == Direction.OUTBOUND,
+            Message.position > received.position,
+        )
+        .order_by(Message.position)
+        .limit(1)
+    )
+    return ReplyLookup(found=True, reply=None if reply is None else _to_info(reply))
 
 
 async def list_recent_messages(

@@ -7,7 +7,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.contacts.contract import ContactInfo, FindOrCreateContact, IdentityLevel
+from app.modules.contacts.contract import (
+    ContactChannel,
+    ContactInfo,
+    FindOrCreateContact,
+    IdentityLevel,
+)
 from app.modules.contacts.models import Contact, ContactIdentity
 from app.shared.repository import BaseRepository
 
@@ -25,6 +30,17 @@ class ContactIdentityRepository(BaseRepository[ContactIdentity]):
                 ContactIdentity.workspace_id == workspace_id,
                 ContactIdentity.channel == data.channel,
                 ContactIdentity.external_id == data.external_id,
+            )
+        )
+
+    async def find_by_identity(
+        self, workspace_id: UUID, channel: ContactChannel, external_id: str
+    ) -> ContactIdentity | None:
+        return await self.session.scalar(
+            select(ContactIdentity).where(
+                ContactIdentity.workspace_id == workspace_id,
+                ContactIdentity.channel == channel,
+                ContactIdentity.external_id == external_id,
             )
         )
 
@@ -78,6 +94,17 @@ async def get_contact(
         return None
     level = await ContactIdentityRepository(session).strongest_level(workspace_id, contact_id)
     return _to_info(contact, level, created=False)
+
+
+async def find_contact(
+    session: AsyncSession, workspace_id: UUID, channel: ContactChannel, external_id: str
+) -> ContactInfo | None:
+    identity = await ContactIdentityRepository(session).find_by_identity(
+        workspace_id, channel, external_id
+    )
+    if identity is None:
+        return None
+    return await get_contact(session, workspace_id, identity.contact_id)
 
 
 def _new_identity(

@@ -43,12 +43,39 @@ def _strip_trailing_slash(path: str) -> str:
     return path if len(path) <= 1 else path.rstrip("/") or "/"
 
 
-def _compile(pattern: str) -> re.Pattern[str]:
-    parts = re.split(r"(\*\*|\*)", _strip_trailing_slash(pattern))
-    regex = "".join(
-        ".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part) for part in parts
-    )
-    return re.compile(regex)
+_STAR = "*"  # within one path segment
+_DOUBLE_STAR = "**"  # across segments
+
+
+def _tokens(pattern: str) -> list[str]:
+    return [part for part in re.split(r"(\*\*|\*)", _strip_trailing_slash(pattern)) if part]
+
+
+def _glob_match(tokens: list[str], path: str) -> bool:
+    """Whether ``path`` matches the tokens. Linear in the path for each token, with no
+    backtracking: patterns come from tenants and run on the server for every message, so a
+    pattern like ``/**/**/**/x`` must not be able to stall it."""
+    size = len(path)
+    reach = [False] * (size + 1)
+    reach[0] = True
+    for token in tokens:
+        nxt = [False] * (size + 1)
+        if token == _DOUBLE_STAR:
+            carry = False
+            for k in range(size + 1):
+                carry = carry or reach[k]
+                nxt[k] = carry
+        elif token == _STAR:
+            carry = False
+            for k in range(size + 1):
+                carry = reach[k] or (carry and path[k - 1] != "/")
+                nxt[k] = carry
+        else:
+            for k in range(size - len(token) + 1):
+                if reach[k] and path.startswith(token, k):
+                    nxt[k + len(token)] = True
+        reach = nxt
+    return reach[size]
 
 
 def match_page_rule[R: PageRule](
@@ -67,4 +94,4 @@ def match_page_rule[R: PageRule](
     if origin is None or origin not in allowed_origins:
         return None
     path = _strip_trailing_slash(parts.path or "/")
-    return next((rule for rule in rules if _compile(rule.url_pattern).fullmatch(path)), None)
+    return next((rule for rule in rules if _glob_match(_tokens(rule.url_pattern), path)), None)

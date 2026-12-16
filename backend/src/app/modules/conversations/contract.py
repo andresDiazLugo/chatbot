@@ -81,6 +81,13 @@ class MessageInfo(Contract):
     created_at: datetime
 
 
+class ReplyLookup(Contract):
+    """What became of a received message: not stored, stored and unanswered, or answered."""
+
+    found: bool
+    reply: MessageInfo | None = None
+
+
 async def record_inbound_message(
     session: AsyncSession, data: RecordInboundMessage
 ) -> InboundResult:
@@ -131,3 +138,23 @@ async def mark_message_failed(
     from app.modules.conversations import service
 
     return await service.mark_message_failed(session, workspace_id, message_id)
+
+
+async def find_open_conversation(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, party_external_id: str
+) -> UUID | None:
+    """The party's open conversation on the channel, or ``None``."""
+    from app.modules.conversations import service
+
+    return await service.find_open_conversation(
+        session, workspace_id, channel_id, party_external_id
+    )
+
+
+async def find_reply_to(
+    session: AsyncSession, workspace_id: UUID, channel_id: UUID, provider_message_id: str
+) -> ReplyLookup:
+    """The stored reply to a received message, found by the id the provider gave it."""
+    from app.modules.conversations import service
+
+    return await service.find_reply_to(session, workspace_id, channel_id, provider_message_id)

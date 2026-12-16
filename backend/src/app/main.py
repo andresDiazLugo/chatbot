@@ -11,11 +11,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
+from app.chatbot.widget.http import ApiCorsMiddleware
+from app.chatbot.widget.http import install_error_handlers as install_widget_errors
+from app.chatbot.widget.router import router as widget_router
 from app.config import get_settings
 from app.modules.identity.http import install_error_handlers as install_identity_errors
 from app.modules.identity.router import router as identity_router
@@ -38,9 +40,10 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="MicroHub API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestIdMiddleware)
-    # Added last, so it is the outermost layer and also answers preflights.
+    # Added last, so it is the outermost layer and also answers preflights. The widget API
+    # (/widget/v1) does its own per-channel CORS.
     app.add_middleware(
-        CORSMiddleware,
+        ApiCorsMiddleware,
         allow_origins=settings.web_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "DELETE"],
@@ -48,6 +51,7 @@ def create_app() -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     install_identity_errors(app)
+    install_widget_errors(app)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     # Platform modules
@@ -56,6 +60,7 @@ def create_app() -> FastAPI:
 
     # Chatbot core: channel webhooks
     app.include_router(whatsapp_router)
+    app.include_router(widget_router)
 
     # Micro-apps
     # (none yet)

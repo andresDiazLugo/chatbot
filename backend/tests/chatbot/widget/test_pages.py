@@ -78,3 +78,14 @@ def test_default_port_and_host_case_are_normalized() -> None:
 )
 def test_normalize_origin(value: str, expected: str | None) -> None:
     assert normalize_origin(value) == expected
+
+
+def test_many_double_stars_do_not_blow_up() -> None:
+    import time
+
+    rule = _rule("/**/**/**/**/**/**/**/x")
+    url = "https://shop.example.com/" + "a/" * 240 + "y"
+    started = time.monotonic()
+    assert match_page_rule([rule], url, ORIGINS) is None
+    assert time.monotonic() - started < 1.0
+    assert match_page_rule([rule], "https://shop.example.com/a/b/c/d/e/f/g/x", ORIGINS) is rule
