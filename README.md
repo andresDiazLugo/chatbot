@@ -38,7 +38,8 @@ Two developers as the only users, in four steps ([roadmap](docs/roadmap.md)):
 | Orchestration | LangGraph: per chatbot, a supervisor agent plus one specialist agent per micro-app |
 | Database | PostgreSQL (also job queue and events, no Redis) |
 | User app | Flutter (decided by the frontend developer) |
-| Admin dashboard | React (decided by the frontend developer) |
+| Organization dashboard | React 19, Vite, Tailwind CSS, shadcn/ui, React Router, Zustand, TanStack Query, Axios |
+| Platform admin dashboard | React (planned separately) |
 
 Everything is open source and free to self-host.
 
@@ -47,11 +48,15 @@ Everything is open source and free to self-host.
 | Path | Contents |
 |---|---|
 | [`backend/`](backend/README.md) | API, modules, micro-apps. **Start here.** |
-| `user-app/`, `admin-app/` | Frontend applications (not created yet) |
+| `user-app/` | Flutter user application (not created yet) |
+| [`dashboard-app/`](dashboard-app/) | Organization dashboard (React, FSD) |
+| `admin-app/` | Platform admin dashboard (planned separately) |
 | [`docs/architecture/`](docs/architecture/00-overview.md) | Architecture, one topic per file |
 | [`docs/decisions/`](docs/decisions/README.md) | Decisions (ADRs) and open questions |
 | [`docs/roadmap.md`](docs/roadmap.md) | Milestones |
 | [`AGENTS.md`](AGENTS.md) | Rules for contributors and AI coding agents |
+| [`DESIGN.md`](DESIGN.md) | Shared frontend visual design system and UI guidelines |
+| [`skills/`](skills/README.md) | Repository development skills and when to apply them |
 | [`GIT_POLICY.md`](GIT_POLICY.md) | Issues, branches, commits, pull requests, versions |
 
 Status: architecture baseline and backend skeleton.

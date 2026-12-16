@@ -15,7 +15,13 @@
 | MVP channel | One WhatsApp Business number owned by the team | DECIDED | [ADR-0004](../decisions/0004-whatsapp-mvp-channel.md) |
 | Repository layout | Monorepo: backend, user app, admin dashboard | DECIDED | [ADR-0005](../decisions/0005-monorepo.md) |
 | Frontend user application | Flutter (Web/PWA first, mobile later) | DIRECTION | — |
-| Administrative dashboard | React | DIRECTION | — |
+| Organization dashboard | React 19, Vite, FSD | DECIDED | — |
+| Platform admin dashboard | React | DIRECTION | — |
+| Organization dashboard styling | Tailwind CSS + shadcn/ui | DECIDED | — |
+| Organization dashboard routing | React Router | DECIDED | — |
+| Organization dashboard client state | Zustand | DECIDED | — |
+| Organization dashboard server state | TanStack Query + Axios | DECIDED | — |
+| Organization dashboard forms | React Hook Form | DECIDED | — |
 | API contracts | OpenAPI; generated clients for Dart and TypeScript | RECOMMENDED | — |
 | Deployment | Docker-based; hosting for the MVP still open | OPEN | — |
 | Observability | OpenTelemetry plus domain execution events | RECOMMENDED | — |

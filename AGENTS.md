@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents and humans working in this repository. Keep this file short: details live in [`docs/`](docs/). The project name is temporary.
+Instructions for AI coding agents and humans working in this repository. Keep this file short: product context lives in [`PRODUCT.md`](PRODUCT.md), development workflow details live in [`odd/`](odd/), and architecture details live in [`docs/`](docs/). The project name is temporary.
 
 ## What this is
 
@@ -15,7 +15,12 @@ A multi-tenant **chatbot platform with micro-apps**. Tenants create chatbots and
 |---|---|---|
 | `backend/` | FastAPI API, domain modules, conversation engine, workers | Primary |
 | `user-app/` | Flutter user application | Separate |
-| `admin-app/` | React administrative dashboard | Separate |
+| `dashboard-app/` | React organization dashboard using FSD | Separate |
+| `admin-app/` | React platform administration dashboard | Separate, future |
+| `PRODUCT.md` | Product definition, users, surfaces, and MVP scope | Product context |
+| `DESIGN.md` | Shared visual design system and UI guidelines | Frontend design |
+| `odd/` | Organic Driven Development workflow and task tracking | Development workflow |
+| `skills/` | Repository skills for ODD, shadcn, React, composition, and UI review | Agent guidance |
 | `docs/architecture/` | Architecture baseline, one topic per file | — |
 | `docs/decisions/` | ADRs and the open decisions register | — |
 | `docs/roadmap.md` | Milestones | — |
@@ -38,12 +43,29 @@ Directories are created when work starts on them, not in advance. A more specifi
 ## Working rules
 
 - Read the relevant `docs/architecture/` file before changing a module.
+- Read [`PRODUCT.md`](PRODUCT.md) when the work affects product behavior, scope, users, or surfaces.
+- Read [`DESIGN.md`](DESIGN.md) when creating or changing frontend UI, styles, layouts, or components.
+- Follow [`odd/README.md`](odd/README.md) for planning, task tracking, checkbox updates, delegation, and verification. Plans and specifications belong in `docs/`; executable task tracking belongs in `odd/`.
+- Use the repository skills documented in [`skills/README.md`](skills/README.md) when their scope applies. The daily frontend baseline is ODD, shadcn, React composition, and React performance guidance.
+- Use [`skills/impeccable/SKILL.md`](skills/impeccable/SKILL.md) for frontend polishing, redesigns, visual audits, accessibility hardening, responsive refinement, and interaction-quality improvements.
+- Use the selected external UI skills in [`skills/README.md`](skills/README.md) for component polish, web animation, animation performance, motion review, extreme-state testing, layout-shift fixes, and recording durable design corrections.
 - Decisions marked **OPEN** in [docs/decisions/README.md](docs/decisions/README.md) must not be silently made permanent. Propose an ADR.
 - Small, cohesive changes. Explicit types and schemas at boundaries. Validate all external input.
 - Do not swallow exceptions or return fake success.
 - Do not add a dependency to avoid a small amount of straightforward code.
 - Never commit credentials, real `.env` files, or customer data. Tests use test keys only.
 - Never weaken authorization or tenant isolation to make a test pass.
+
+## Communication and decision-making
+
+- Before implementing, analyze the request and identify ambiguities, contradictions, or missing requirements.
+- Ask the user when functional, architectural, commercial, or security decisions are not already defined.
+- Do not assume business requirements or add functionality that was not requested.
+- When multiple relevant alternatives exist, explain their advantages and disadvantages, recommend an option, and request confirmation before implementing.
+- Do not request confirmation for minor, reversible technical decisions that are consistent with established standards.
+- Use `AskQuestion` when available. Otherwise, ask the questions directly in chat.
+- Continue autonomously when the requirements are clear and the necessary decisions are documented.
+- Report any blocker, limitation, or assumption that could affect the implementation result.
 
 ## Git workflow
 
