@@ -61,11 +61,22 @@ MAX_EMAIL_LENGTH = 254
 MAX_USER_AGENT_LENGTH = 255
 
 
+def is_storable_text(value: str) -> bool:
+    """Whether Postgres text can hold ``value``: no NUL byte and valid UTF-8 (no surrogates)."""
+    if "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def is_valid_email(email: str) -> bool:
     """Whether ``email`` (already normalized) is safe to use as a mail recipient."""
     return (
         len(email) <= MAX_EMAIL_LENGTH
-        and "\x00" not in email
+        and is_storable_text(email)
         and _EMAIL.fullmatch(email) is not None
     )
 
@@ -167,6 +178,10 @@ class InvalidOrExpiredTokenError(AppError):
 
 class SessionNotFoundError(AppError):
     code = "session_not_found"
+
+
+class UserNotFoundError(AppError):
+    code = "user_not_found"
 
 
 class NotAuthenticatedError(AppError):
@@ -310,6 +325,18 @@ async def forgot_password(
     from app.modules.identity import auth
 
     return await auth.forgot_password(session, email, meta, settings, now=now)
+
+
+async def set_password_as_admin(
+    session: AsyncSession, email: str, new_password: str, *, now: datetime | None = None
+) -> None:
+    """Set a user's password from the command line, without a reset token.
+
+    Marks the email verified and revokes every session. Whoever calls it has database access.
+    """
+    from app.modules.identity import auth
+
+    await auth.set_password_as_admin(session, email, new_password, now=now)
 
 
 async def reset_password(

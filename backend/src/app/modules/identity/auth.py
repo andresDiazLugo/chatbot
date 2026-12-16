@@ -67,6 +67,7 @@ from app.modules.identity.contract import (
     SessionNotFoundError,
     TooManyAttemptsError,
     UserInfo,
+    UserNotFoundError,
     UserStatus,
     is_valid_email,
     normalize_email,
@@ -784,6 +785,49 @@ async def reset_password(
     revoked = await _revoke_sessions(session, user_id, moment, "password_reset")
     await _record_event(
         session, AuthEventType.PASSWORD_RESET, user_id, meta, {"sessions_revoked": revoked}
+    )
+    await session.commit()
+
+
+async def set_password_as_admin(
+    session: AsyncSession, email: str, new_password: str, *, now: datetime | None = None
+) -> None:
+    """Set a password without a token (``set-password`` command); verify the email; revoke all.
+
+    Same lock order as ``reset_password``: hash first, then the user row, then the rest.
+    """
+    moment = now or _now()
+    normalized = normalize_email(email)
+    shown = email.strip()[:100]  # never echo a huge argument
+    # An address that could not be stored (NUL, invalid UTF-8, too long) cannot be a user.
+    user = await _find_user(session, normalized) if is_valid_email(normalized) else None
+    if user is None:
+        await session.rollback()
+        raise UserNotFoundError(f"No user with email {shown}")
+    user_id = user.id
+    try:
+        password = validate_password(new_password, normalized)
+    except WeakPasswordError:
+        await session.rollback()
+        raise
+    new_hash = await asyncio.to_thread(hash_password, password)  # before the lock
+
+    if await _lock_user(session, user_id) is None:  # deleted since the lookup
+        await session.rollback()
+        raise UserNotFoundError(f"No user with email {shown}")
+    await _set_password(session, user_id, new_hash, moment)
+    await session.execute(
+        update(User)
+        .where(User.id == user_id, User.email_verified_at.is_(None))
+        .values(email_verified_at=moment)
+    )
+    revoked = await _revoke_sessions(session, user_id, moment, "password_set_by_cli")
+    await _record_event(
+        session,
+        AuthEventType.PASSWORD_CHANGED,
+        user_id,
+        None,
+        {"via": "cli", "sessions_revoked": revoked},
     )
     await session.commit()
 

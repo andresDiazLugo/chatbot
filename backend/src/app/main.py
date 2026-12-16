@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
@@ -19,6 +20,7 @@ from app.config import get_settings
 from app.modules.identity.http import install_error_handlers as install_identity_errors
 from app.modules.identity.router import router as identity_router
 from app.modules.system.router import router as system_router
+from app.shared.http_errors import validation_error_handler
 from app.shared.logging import RequestIdMiddleware, configure_logging
 
 
@@ -46,6 +48,7 @@ def create_app() -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     install_identity_errors(app)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     # Platform modules
     app.include_router(system_router)

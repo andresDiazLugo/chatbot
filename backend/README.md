@@ -77,12 +77,14 @@ Each reply shows its route (`DETERMINISTIC` for greetings and commands, `GRAPH` 
 
 ### Management commands
 
-Until there is authentication, tenants are created from the command line:
+Tenants are created from the command line. Pass `--owner-email`: without an email the owner cannot log in. Then give the owner a password with `set-password` (see [Authentication](#authentication)).
 
 ```bash
 uv run python -m app.cli create-workspace \
   --name "Barber Shop" --slug barber-shop \
-  --timezone America/Argentina/Buenos_Aires --owner-name "Gabriel"
+  --timezone America/Argentina/Buenos_Aires \
+  --owner-name "Gabriel" --owner-email gabriel@example.com
+uv run python -m app.cli set-password --email gabriel@example.com
 uv run python -m app.cli --help   # every command
 ```
 
@@ -121,6 +123,27 @@ They can also go in `backend/.env` (ignored by Git). Without the WhatsApp values
 ### Email in development (Mailpit)
 
 `docker compose up -d mailpit` (from the repository root) starts [Mailpit](https://mailpit.axllent.org/), which catches every email the backend sends. SMTP listens on `localhost:1025` (the default `SMTP_HOST`/`SMTP_PORT`) and you read the messages at <http://localhost:8025>. Nothing is delivered to real addresses. `setup` reports whether Mailpit answers. In staging and production, point the `SMTP_*` variables to a real provider.
+
+### Authentication
+
+The backend has its own email and password login ([ADR-0010](../docs/decisions/0010-own-authentication.md)). The endpoints are under `/auth`; the generated OpenAPI at <http://localhost:8000/docs> lists them.
+
+Try it locally (Postgres and Mailpit running, API started):
+
+1. `POST /auth/register` with `{"email", "password", "display_name"}` answers `202`. The verification email arrives in Mailpit at <http://localhost:8025>; its link carries the token after `#token=`.
+2. `POST /auth/verify-email` with `{"token"}` answers `204`.
+3. `POST /auth/login` with `{"email", "password", "client": "web"}` answers `200` and sets the session cookie (`mh_session` locally). Use `"client": "mobile"` to get the token in the body and send it as `Authorization: Bearer`.
+4. `GET /auth/me` returns the user. `POST /auth/logout` ends the session.
+
+Things to know:
+
+- **Passwords:** 12 to 128 characters, not your email, not a common password. No composition rules.
+- **Sessions:** opaque tokens stored only as a hash; 14 days idle, 60 days absolute. Resetting the password revokes every session; changing it revokes the others and keeps the current one.
+- **Cookie requests that change state** (POST, DELETE) must come from an origin in `WEB_ORIGINS`, or they get `403`. Bearer requests are exempt.
+- **Brute force:** failed logins block the account and the IP for growing periods (`429` with `Retry-After`); the limits are the `AUTH_*` variables above. Behind a reverse proxy, set `TRUSTED_PROXY_IPS` or every request looks like it comes from the proxy.
+- **Staging and production** use the `__Host-mh_session` cookie with `Secure`, so they need HTTPS.
+- **Same site:** the API, the dashboard and the Flutter web app must be served from the same registrable domain (for example `api.example.com`, `panel.example.com`). With `SameSite=Lax`, a browser does not send the cookie on requests to another site.
+- **Owners created from the command line** have no password. Use `set-password --email <email>`: it asks for the password twice (never as an argument), marks the email verified and revokes the user's sessions. Or use the forgot-password flow.
 
 ### WhatsApp webhook
 

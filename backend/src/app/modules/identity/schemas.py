@@ -5,7 +5,12 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
-from app.modules.identity.contract import UserInfo, is_valid_email, normalize_email
+from app.modules.identity.contract import (
+    UserInfo,
+    is_storable_text,
+    is_valid_email,
+    normalize_email,
+)
 
 # Bounds on what the server will read at all; the real rules live in the flows.
 _EMAIL_MAX = 320
@@ -14,9 +19,9 @@ _TOKEN_MAX = 300
 
 
 def _no_nul(value: str) -> str:
-    """Postgres text cannot hold a NUL byte: reject it here instead of failing in the driver."""
-    if "\x00" in value:
-        raise ValueError("Must not contain a NUL character")
+    """Postgres text cannot hold a NUL byte or a lone surrogate: reject them before the driver."""
+    if not is_storable_text(value):
+        raise ValueError("Must not contain a NUL character or invalid UTF-8")
     return value
 
 

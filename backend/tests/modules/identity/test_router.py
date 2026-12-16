@@ -472,6 +472,26 @@ async def test_a_nul_byte_in_a_text_field_is_a_422_not_a_500(
     assert response.status_code == 422
 
 
+async def test_a_lone_surrogate_escape_in_json_is_a_422_not_a_500(client: AsyncClient) -> None:
+    raw = b'{"email": "a\\udcff@mail.com", "password": "x", "client": "web"}'  # \udcff, as sent
+
+    response = await client.post(
+        "/auth/login", content=raw, headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 422
+
+
+async def test_validation_errors_do_not_echo_what_the_client_sent(client: AsyncClient) -> None:
+    secret = "my own secret passphrase 123"
+
+    response = await client.post("/auth/login", json={"password": secret, "client": "web"})
+
+    assert response.status_code == 422
+    assert secret not in response.text
+    assert {"type", "loc", "msg"} == set(response.json()["detail"][0])
+
+
 async def test_origin_with_extra_slashes_is_not_allowed(
     client: AsyncClient, mailer: FakeMailer
 ) -> None:

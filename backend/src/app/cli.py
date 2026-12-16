@@ -16,6 +16,7 @@ from typing import Any
 
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
 from app.chatbot import cli as chatbot_cli
+from app.modules.identity import cli as identity_cli
 from app.modules.workspaces import cli as workspaces_cli
 from app.setup import TerminalConsole, run
 from app.shared.errors import AppError
@@ -30,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     setup = subparsers.add_parser("setup", help="Check and prepare the local environment")
     setup.set_defaults(handler=_setup)
 
+    identity_cli.register(subparsers)
     workspaces_cli.register(subparsers)
     chatbot_cli.register(subparsers)
 
