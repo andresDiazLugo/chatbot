@@ -17,7 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.chatbot import contract as chatbots
 from app.chatbot.config import ChatbotConfig
 from app.chatbot.contract import AddWebChannel, CreateChatbot
-from app.chatbot.knowledge import service
+from app.chatbot.knowledge import analysis, review
+from app.chatbot.knowledge import search as knowledge_search
+from app.chatbot.knowledge.analysis import AnalysisDeps
 from app.chatbot.knowledge.contract import (
     AnalysisEvent,
     AnalysisInProgressError,
@@ -31,7 +33,6 @@ from app.chatbot.knowledge.contract import (
 from app.chatbot.knowledge.extractor import ExtractionError
 from app.chatbot.knowledge.fetcher import FetchedPage, FetchError
 from app.chatbot.knowledge.models import KnowledgeChunk, KnowledgeSource, SourceStatus
-from app.chatbot.knowledge.service import AnalysisDeps
 from app.chatbot.llm import ModelError, ModelRequest, ModelResponse
 from app.config import Settings, get_settings
 from app.modules.workspaces import contract as workspaces
@@ -148,7 +149,7 @@ def deps(
 async def begin(
     session: AsyncSession, w: World, url: str = URL, settings: Settings = SETTINGS
 ) -> AnalysisTicket:
-    ticket = await service.start_analysis(
+    ticket = await analysis.start_analysis(
         session, w.workspace_id, w.chatbot_id, w.user_id, url, settings
     )
     await session.commit()
@@ -158,7 +159,7 @@ async def begin(
 async def run(
     session: AsyncSession, ticket: AnalysisTicket, with_deps: AnalysisDeps
 ) -> list[AnalysisEvent]:
-    return [event async for event in service.analyze_page(sessions(session), ticket, with_deps)]
+    return [event async for event in analysis.analyze_page(sessions(session), ticket, with_deps)]
 
 
 async def analyze(
@@ -171,7 +172,7 @@ async def learn(session: AsyncSession, w: World, *pairs: tuple[str, str], url: s
     """Analyze a one-section page whose answer is ``pairs``, then approve it."""
     events = await analyze(session, w, deps(Fetch(ONE_SECTION), Model(chunks_json(*pairs))), url)
     source_id = UUID(str(events[-1].data["source_id"]))
-    await service.approve_source(session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
+    await review.approve_source(session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
     return source_id
 
 
@@ -202,7 +203,7 @@ async def test_the_events_come_in_the_documented_order(db_session: AsyncSession)
         done.data["chunks"] == 3
         and done.data["cost_micro_usd"] == 2 * (1_000 * 100_000 + 200 * 500_000) // 1_000_000
     )
-    detail = await service.get_source(
+    detail = await review.get_source(
         db_session, w.workspace_id, w.chatbot_id, UUID(str(done.data["source_id"]))
     )
     assert detail.status is SourceStatus.DRAFT and detail.title == "Bike shop"
@@ -245,7 +246,7 @@ async def test_a_failed_fetch_ends_with_an_error_and_leaves_no_draft(
 
     assert names(events) == ["started", "fetching", "error"]
     assert events[-1].data["code"] == code
-    [summary] = await service.list_sources(db_session, w.workspace_id, w.chatbot_id)
+    [summary] = await review.list_sources(db_session, w.workspace_id, w.chatbot_id)
     assert summary.status is SourceStatus.FAILED and summary.error_code == code
     assert summary.draft_chunks == 0 and summary.draft_revision is None
 
@@ -277,7 +278,7 @@ async def test_a_failed_section_removes_the_chunks_already_written(
     assert names(events)[-3:] == ["section", "error"][-2:] or events[-1].name == "error"
     assert events[-1].data["code"] == code
     assert "chunk" in names(events)  # the first section did produce one
-    [summary] = await service.list_sources(db_session, w.workspace_id, w.chatbot_id)
+    [summary] = await review.list_sources(db_session, w.workspace_id, w.chatbot_id)
     assert summary.draft_chunks == 0 and summary.status is SourceStatus.FAILED
     assert await chunk_rows(db_session, summary.id) == 0  # none left behind, whatever the revision
 
@@ -301,7 +302,7 @@ async def test_a_failed_reanalysis_keeps_the_active_knowledge(db_session: AsyncS
     events = await analyze(db_session, w, deps(Fetch(error=FetchError("fetch_failed", "x"))))
 
     assert events[-1].data["code"] == "fetch_failed"
-    detail = await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+    detail = await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
     assert detail.status is SourceStatus.ACTIVE and detail.active_revision == 1
     assert [chunk.text for chunk in detail.active] == ["Open Monday to Friday."]
     assert detail.draft_revision is None and detail.error_code == "fetch_failed"
@@ -317,7 +318,7 @@ async def chunk_rows(session: AsyncSession, source_id: UUID) -> int:
 
 
 async def search(session: AsyncSession, w: World, query: str, limit: int = 4) -> list[str]:
-    hits = await service.search(session, w.workspace_id, w.chatbot_id, query, limit)
+    hits = await knowledge_search.search(session, w.workspace_id, w.chatbot_id, query, limit)
     return [hit.text for hit in hits]
 
 
@@ -330,17 +331,17 @@ async def test_nothing_is_searchable_while_it_is_a_draft(db_session: AsyncSessio
     )
 
     assert await search(db_session, w, "Monday") == []
-    assert not await service.has_active_knowledge(db_session, w.workspace_id, w.chatbot_id)
+    assert not await knowledge_search.has_active_knowledge(db_session, w.workspace_id, w.chatbot_id)
 
 
 async def test_approval_makes_chunks_searchable_with_their_url(db_session: AsyncSession) -> None:
     w = await world(db_session, "kn-approve")
     await learn(db_session, w, ("Hours", "Open Monday to Friday."))
 
-    [hit] = await service.search(db_session, w.workspace_id, w.chatbot_id, "Monday")
+    [hit] = await knowledge_search.search(db_session, w.workspace_id, w.chatbot_id, "Monday")
 
     assert (hit.source_url, hit.heading, hit.text) == (URL, "Hours", "Open Monday to Friday.")
-    assert await service.has_active_knowledge(db_session, w.workspace_id, w.chatbot_id)
+    assert await knowledge_search.has_active_knowledge(db_session, w.workspace_id, w.chatbot_id)
 
 
 async def test_a_reanalysis_keeps_answering_with_the_old_revision_until_approved(
@@ -359,11 +360,11 @@ async def test_a_reanalysis_keeps_answering_with_the_old_revision_until_approved
     assert await search(db_session, w, "Monday") == ["Open Monday to Friday."]
     assert await search(db_session, w, "Tuesday") == []
 
-    await service.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
+    await review.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
 
     assert await search(db_session, w, "Monday") == []
     assert await search(db_session, w, "Tuesday") == ["Open Tuesday to Saturday."]
-    detail = await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+    detail = await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
     assert (detail.active_revision, detail.draft_revision) == (2, None)
     assert detail.active_chunks == 1 and detail.draft_chunks == 0
     total = await db_session.scalar(
@@ -391,15 +392,15 @@ async def test_there_is_nothing_to_approve_without_a_draft_or_chunks(
     source_id = await learn(db_session, w, ("Hours", "Open Monday to Friday."))
 
     with pytest.raises(NothingToApproveError):
-        await service.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
+        await review.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
 
     await analyze(db_session, w, deps(Fetch(ONE_SECTION), Model(chunks_json(("Hours", "x")))))
-    detail = await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
-    await service.delete_chunk(
+    detail = await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+    await review.delete_chunk(
         db_session, w.workspace_id, w.chatbot_id, source_id, detail.draft[0].id
     )
     with pytest.raises(NothingToApproveError):
-        await service.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
+        await review.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
 
 
 async def test_editing_a_draft_chunk_recomputes_its_vector_and_marks_it_edited(
@@ -410,9 +411,9 @@ async def test_editing_a_draft_chunk_recomputes_its_vector_and_marks_it_edited(
         db_session, w, deps(Fetch(ONE_SECTION), Model(chunks_json(("Hours", "Open Monday."))))
     )
     source_id = UUID(str(events[-1].data["source_id"]))
-    [chunk] = (await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)).draft
+    [chunk] = (await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)).draft
 
-    edited = await service.edit_chunk(
+    edited = await review.edit_chunk(
         db_session,
         w.workspace_id,
         w.chatbot_id,
@@ -436,7 +437,7 @@ async def test_editing_a_draft_chunk_recomputes_its_vector_and_marks_it_edited(
         )
     )
     assert matches == 1
-    await service.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
+    await review.approve_source(db_session, w.workspace_id, w.chatbot_id, source_id, w.user_id)
     assert await search(db_session, w, "Sundays") == ["Closed on Sundays."]
     assert await search(db_session, w, "Monday") == []
 
@@ -444,14 +445,14 @@ async def test_editing_a_draft_chunk_recomputes_its_vector_and_marks_it_edited(
 async def test_an_active_chunk_cannot_be_edited_or_deleted(db_session: AsyncSession) -> None:
     w = await world(db_session, "kn-active")
     source_id = await learn(db_session, w, ("Hours", "Open Monday to Friday."))
-    [chunk] = (await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)).active
+    [chunk] = (await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)).active
 
     with pytest.raises(DraftOnlyError):
-        await service.edit_chunk(
+        await review.edit_chunk(
             db_session, w.workspace_id, w.chatbot_id, source_id, chunk.id, text="x", heading=None
         )
     with pytest.raises(DraftOnlyError):
-        await service.delete_chunk(db_session, w.workspace_id, w.chatbot_id, source_id, chunk.id)
+        await review.delete_chunk(db_session, w.workspace_id, w.chatbot_id, source_id, chunk.id)
 
 
 @pytest.mark.parametrize("text_value", ["", "   ", "x" * 1501, "bad \u0000 byte"])
@@ -462,11 +463,11 @@ async def test_an_edit_that_would_break_the_chunk_rules_is_refused(
     events = await analyze(db_session, w)
     source_id = UUID(str(events[-1].data["source_id"]))
     [chunk, *_] = (
-        await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+        await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
     ).draft
 
     with pytest.raises(ValidationError):
-        await service.edit_chunk(
+        await review.edit_chunk(
             db_session,
             w.workspace_id,
             w.chatbot_id,
@@ -484,9 +485,9 @@ async def test_discarding_a_draft_keeps_the_active_revision(db_session: AsyncSes
         db_session, w, deps(Fetch(ONE_SECTION), Model(chunks_json(("Hours", "New text."))))
     )
 
-    await service.discard_draft(db_session, w.workspace_id, w.chatbot_id, source_id)
+    await review.discard_draft(db_session, w.workspace_id, w.chatbot_id, source_id)
 
-    detail = await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+    detail = await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
     assert (
         detail.draft == ()
         and detail.draft_revision is None
@@ -500,21 +501,21 @@ async def test_discarding_the_only_draft_removes_the_source(db_session: AsyncSes
     events = await analyze(db_session, w)
     source_id = UUID(str(events[-1].data["source_id"]))
 
-    await service.discard_draft(db_session, w.workspace_id, w.chatbot_id, source_id)
+    await review.discard_draft(db_session, w.workspace_id, w.chatbot_id, source_id)
 
-    assert await service.list_sources(db_session, w.workspace_id, w.chatbot_id) == []
+    assert await review.list_sources(db_session, w.workspace_id, w.chatbot_id) == []
 
 
 async def test_deleting_a_source_removes_its_knowledge(db_session: AsyncSession) -> None:
     w = await world(db_session, "kn-delete")
     source_id = await learn(db_session, w, ("Hours", "Open Monday to Friday."))
 
-    await service.delete_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+    await review.delete_source(db_session, w.workspace_id, w.chatbot_id, source_id)
 
     assert await search(db_session, w, "Monday") == []
-    assert not await service.has_active_knowledge(db_session, w.workspace_id, w.chatbot_id)
+    assert not await knowledge_search.has_active_knowledge(db_session, w.workspace_id, w.chatbot_id)
     with pytest.raises(SourceNotFoundError):
-        await service.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
+        await review.get_source(db_session, w.workspace_id, w.chatbot_id, source_id)
 
 
 @pytest.mark.parametrize(
@@ -591,7 +592,9 @@ async def test_search_never_fails_on_odd_input(db_session: AsyncSession, hostile
     w = await world(db_session, "kn-odd")
     await learn(db_session, w, ("Hours", "Open Monday to Friday."))
 
-    await service.search(db_session, w.workspace_id, w.chatbot_id, hostile.replace("\u0000", ""))
+    await knowledge_search.search(
+        db_session, w.workspace_id, w.chatbot_id, hostile.replace("\u0000", "")
+    )
 
 
 async def test_another_workspace_or_chatbot_finds_nothing_and_gets_not_found(
@@ -609,8 +612,10 @@ async def test_another_workspace_or_chatbot_finds_nothing_and_gets_not_found(
     ).id
 
     assert await search(db_session, theirs, "Monday") == []
-    assert await service.search(db_session, mine.workspace_id, other_chatbot, "Monday") == []
-    assert not await service.has_active_knowledge(
+    assert (
+        await knowledge_search.search(db_session, mine.workspace_id, other_chatbot, "Monday") == []
+    )
+    assert not await knowledge_search.has_active_knowledge(
         db_session, theirs.workspace_id, theirs.chatbot_id
     )
     for workspace_id, chatbot_id in [
@@ -619,18 +624,18 @@ async def test_another_workspace_or_chatbot_finds_nothing_and_gets_not_found(
         (mine.workspace_id, uuid4()),
     ]:
         with pytest.raises(SourceNotFoundError):
-            await service.get_source(db_session, workspace_id, chatbot_id, source_id)
+            await review.get_source(db_session, workspace_id, chatbot_id, source_id)
         with pytest.raises(SourceNotFoundError):
-            await service.approve_source(
+            await review.approve_source(
                 db_session, workspace_id, chatbot_id, source_id, mine.user_id
             )
         with pytest.raises(SourceNotFoundError):
-            await service.delete_source(db_session, workspace_id, chatbot_id, source_id)
+            await review.delete_source(db_session, workspace_id, chatbot_id, source_id)
         with pytest.raises(SourceNotFoundError):
-            await service.discard_draft(db_session, workspace_id, chatbot_id, source_id)
-        assert await service.list_sources(db_session, workspace_id, chatbot_id) == []
+            await review.discard_draft(db_session, workspace_id, chatbot_id, source_id)
+        assert await review.list_sources(db_session, workspace_id, chatbot_id) == []
     with pytest.raises(ChunkNotFoundError):  # a chunk id guessed against another source
-        await service.delete_chunk(
+        await review.delete_chunk(
             db_session, mine.workspace_id, mine.chatbot_id, source_id, uuid4()
         )
 
@@ -642,7 +647,7 @@ async def test_a_chatbot_of_another_workspace_cannot_start_an_analysis(
     theirs = await world(db_session, "kn-start-theirs")
 
     with pytest.raises(chatbots.ChatbotNotFoundError):
-        await service.start_analysis(
+        await analysis.start_analysis(
             db_session, theirs.workspace_id, mine.chatbot_id, theirs.user_id, URL, SETTINGS
         )
 
@@ -663,12 +668,12 @@ async def test_a_url_outside_the_chatbots_origins_is_refused_before_anything_sta
     w = await world(db_session, "kn-origin")
 
     with pytest.raises(FetchError) as error:
-        await service.start_analysis(
+        await analysis.start_analysis(
             db_session, w.workspace_id, w.chatbot_id, w.user_id, url, SETTINGS
         )
 
     assert error.value.code == "url_not_allowed"
-    assert await service.list_sources(db_session, w.workspace_id, w.chatbot_id) == []
+    assert await review.list_sources(db_session, w.workspace_id, w.chatbot_id) == []
 
 
 async def test_a_chatbot_without_a_web_channel_has_no_allowed_site(
@@ -677,7 +682,7 @@ async def test_a_chatbot_without_a_web_channel_has_no_allowed_site(
     w = await world(db_session, "kn-nochannel", origins=())
 
     with pytest.raises(FetchError) as error:
-        await service.start_analysis(
+        await analysis.start_analysis(
             db_session, w.workspace_id, w.chatbot_id, w.user_id, URL, SETTINGS
         )
 
@@ -729,11 +734,11 @@ async def test_an_analysis_cannot_be_approved_or_deleted_while_running(
     ticket = await begin(db_session, w)
 
     with pytest.raises(AnalysisInProgressError):
-        await service.approve_source(
+        await review.approve_source(
             db_session, w.workspace_id, w.chatbot_id, ticket.source_id, w.user_id
         )
     with pytest.raises(AnalysisInProgressError):
-        await service.delete_source(db_session, w.workspace_id, w.chatbot_id, ticket.source_id)
+        await review.delete_source(db_session, w.workspace_id, w.chatbot_id, ticket.source_id)
 
 
 async def test_the_plan_limit_on_sources_refuses_a_new_page_but_not_a_new_analysis(
@@ -777,14 +782,14 @@ async def test_closing_the_stream_cancels_the_analysis_and_deletes_the_draft(
     model = Model(
         chunks_json(("Hours", "Open Monday to Friday.")), chunks_json(("Prices", "20 euros."))
     )
-    stream = service.analyze_page(sessions(db_session), ticket, deps(model=model))
+    stream = analysis.analyze_page(sessions(db_session), ticket, deps(model=model))
 
     async for event in stream:
         if event.name == "chunk":
             break
     await stream.aclose()
 
-    [summary] = await service.list_sources(db_session, w.workspace_id, w.chatbot_id)
+    [summary] = await review.list_sources(db_session, w.workspace_id, w.chatbot_id)
     assert summary.status is SourceStatus.FAILED and summary.error_code == "cancelled"
     assert summary.draft_chunks == 0 and summary.draft_revision is None
     assert await chunk_rows(db_session, summary.id) == 0

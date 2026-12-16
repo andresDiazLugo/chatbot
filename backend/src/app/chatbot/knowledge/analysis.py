@@ -1,48 +1,38 @@
-"""Page knowledge: run an analysis, keep drafts and approvals, search what was approved.
+"""Run a page analysis: check the request, then fetch, read and extract it step by step.
 
-Rules this module enforces for every caller (admin API, commands, the search tool):
-
-* every query is scoped by workspace and chatbot, so a guessed id finds nothing;
-* an analysis only ever writes a *draft* revision; only ``approve_source`` makes a revision
-  searchable, and it swaps revisions in one transaction;
-* a long analysis holds no transaction while it waits for the page or the model: each step
-  commits on its own, and a failure or a closed stream removes the draft;
-* page text and model output are never logged and never put in an error message.
+An analysis only ever writes a *draft* revision. It holds no transaction while it waits for
+the page or the model: each step commits on its own, and a failure or a closed stream removes
+the draft. Page text and model output are never logged and never put in an error message.
 """
 
 import asyncio
 import hashlib
-import re
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from pydantic import JsonValue
-from sqlalchemy import ColumnElement, Text, cast, delete, func, literal, select
-from sqlalchemy.dialects.postgresql import REGCONFIG, TSQUERY
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
 
 from app.chatbot.contract import ChannelStatus, ChannelType, ChatbotNotFoundError
 from app.chatbot.knowledge.contract import (
     AnalysisEvent,
     AnalysisInProgressError,
     AnalysisTicket,
-    ChunkInfo,
-    ChunkNotFoundError,
-    DraftOnlyError,
     KnowledgeLimitReachedError,
-    NothingToApproveError,
-    SearchHit,
-    SourceDetail,
-    SourceNotFoundError,
-    SourceSummary,
 )
-from app.chatbot.knowledge.extractor import ExtractedChunk, ExtractionError, extract_section
+from app.chatbot.knowledge.extractor import ExtractionError, extract_section
 from app.chatbot.knowledge.fetcher import FetchedPage, FetchError, normalize_page_url
-from app.chatbot.knowledge.models import KnowledgeChunk, KnowledgeSource, SourceStatus
+from app.chatbot.knowledge.models import (
+    KnowledgeChunk,
+    KnowledgeSource,
+    SourceStatus,
+    is_running,
+    search_vector,
+)
 from app.chatbot.knowledge.reader import NoReadableTextError, decode_body, read_page
 from app.chatbot.llm import ChatModel, ModelError, cost_micro_usd
 from app.chatbot.models import ChatbotChannel
@@ -54,12 +44,14 @@ from app.shared import ratelimit
 from app.shared.locks import lock_workspace_scope
 
 type SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+
 type Fetch = Callable[..., Awaitable[FetchedPage]]
 
+
 SOURCES_LIMIT = "knowledge_sources"
-STALE_AFTER = timedelta(minutes=5)  # an analysis that long without finishing was abandoned
-MAX_QUERY_CHARACTERS = 200
-_UNSEARCHABLE = re.compile("[\x00-\x1f\x7f]")
+
+
 _MESSAGES = {
     "url_not_allowed": "This page is not on a site this chatbot is allowed on",
     "fetch_failed": "The page could not be downloaded",
@@ -91,24 +83,6 @@ def language_for(locale: str) -> str:
     """The PostgreSQL text-search configuration for a workspace locale."""
     prefix = locale.lower().split("-")[0]
     return {"es": "spanish", "en": "english"}.get(prefix, "simple")
-
-
-def _vector(language: str, heading: str, text: str) -> ColumnElement[object]:
-    return func.to_tsvector(
-        cast(literal(language), REGCONFIG), func.unaccent(literal(f"{heading} {text}"))
-    )
-
-
-def _is_running(source: KnowledgeSource, now: datetime) -> bool:
-    started = source.analysis_started_at
-    return (
-        source.status is SourceStatus.ANALYZING
-        and started is not None
-        and now - started < STALE_AFTER
-    )
-
-
-# ---- starting an analysis ---------------------------------------------------------------
 
 
 async def _allowed_origins(
@@ -159,7 +133,7 @@ async def start_analysis(
         )
         .with_for_update()
     )
-    if source is not None and _is_running(source, moment):
+    if source is not None and is_running(source, moment):
         raise AnalysisInProgressError("This page is already being analyzed")
     if source is None:
         existing = await session.scalar(
@@ -223,9 +197,6 @@ async def start_analysis(
     )
 
 
-# ---- running an analysis ----------------------------------------------------------------
-
-
 def _event(name: str, **data: JsonValue) -> AnalysisEvent:
     return AnalysisEvent(name=name, data=data)
 
@@ -238,6 +209,17 @@ async def _locked_source(session: AsyncSession, ticket: AnalysisTicket) -> Knowl
     if source is None or source.draft_revision != ticket.revision:
         return None
     return source
+
+
+@dataclass
+class _Usage:
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+    @property
+    def cost(self) -> int:
+        return cost_micro_usd(self.model, self.input_tokens, self.output_tokens)
 
 
 async def _abandon(
@@ -261,17 +243,6 @@ async def _abandon(
             SourceStatus.ACTIVE if source.active_revision is not None else SourceStatus.FAILED
         )
         await session.commit()
-
-
-@dataclass
-class _Usage:
-    model: str
-    input_tokens: int = 0
-    output_tokens: int = 0
-
-    @property
-    def cost(self) -> int:
-        return cost_micro_usd(self.model, self.input_tokens, self.output_tokens)
 
 
 async def analyze_page(
@@ -327,7 +298,7 @@ async def analyze_page(
                         position=position,
                         heading=found.heading,
                         text=found.text,
-                        search_vector=_vector(ticket.language, found.heading, found.text),
+                        search_vector=search_vector(ticket.language, found.heading, found.text),
                     )
                     session.add(row)
                     await session.commit()
@@ -363,265 +334,3 @@ async def analyze_page(
             _abandon(session_factory, ticket, "cancelled" if cancelled else "internal_error", usage)
         )
         raise
-
-
-# ---- reading, editing and approving ----------------------------------------------------
-
-
-def _chunk_info(chunk: KnowledgeChunk) -> ChunkInfo:
-    return ChunkInfo(
-        id=chunk.id,
-        revision=chunk.revision,
-        position=chunk.position,
-        heading=chunk.heading,
-        text=chunk.text,
-        edited_by_human=chunk.edited_by_human,
-    )
-
-
-def _count(revision: InstrumentedAttribute[int | None]) -> ColumnElement[int]:
-    return (
-        select(func.count())
-        .select_from(KnowledgeChunk)
-        .where(KnowledgeChunk.source_id == KnowledgeSource.id, KnowledgeChunk.revision == revision)
-        .scalar_subquery()
-    )
-
-
-def _summary(source: KnowledgeSource, active: int, draft: int) -> SourceSummary:
-    return SourceSummary(
-        id=source.id,
-        url=source.url,
-        title=source.title,
-        status=source.status,
-        active_revision=source.active_revision,
-        draft_revision=source.draft_revision,
-        active_chunks=active,
-        draft_chunks=draft,
-        analyzed_at=source.analyzed_at,
-        approved_at=source.approved_at,
-        cost_micro_usd=source.cost_micro_usd,
-        error_code=source.error_code,
-    )
-
-
-async def list_sources(
-    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID
-) -> list[SourceSummary]:
-    rows = await session.execute(
-        select(
-            KnowledgeSource,
-            _count(KnowledgeSource.active_revision),
-            _count(KnowledgeSource.draft_revision),
-        )
-        .where(
-            KnowledgeSource.workspace_id == workspace_id, KnowledgeSource.chatbot_id == chatbot_id
-        )
-        .order_by(KnowledgeSource.url)
-    )
-    return [_summary(source, active, draft) for source, active, draft in rows.all()]
-
-
-async def _get(
-    session: AsyncSession,
-    workspace_id: UUID,
-    chatbot_id: UUID,
-    source_id: UUID,
-    *,
-    lock: bool = False,
-) -> KnowledgeSource:
-    statement = select(KnowledgeSource).where(
-        KnowledgeSource.id == source_id,
-        KnowledgeSource.workspace_id == workspace_id,
-        KnowledgeSource.chatbot_id == chatbot_id,
-    )
-    source = await session.scalar(statement.with_for_update() if lock else statement)
-    if source is None:
-        raise SourceNotFoundError("Source not found")
-    return source
-
-
-async def get_source(
-    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, source_id: UUID
-) -> SourceDetail:
-    source = await _get(session, workspace_id, chatbot_id, source_id)
-    chunks = (
-        await session.scalars(
-            select(KnowledgeChunk)
-            .where(KnowledgeChunk.source_id == source.id)
-            .order_by(KnowledgeChunk.revision, KnowledgeChunk.position)
-        )
-    ).all()
-    active = tuple(_chunk_info(c) for c in chunks if c.revision == source.active_revision)
-    draft = tuple(_chunk_info(c) for c in chunks if c.revision == source.draft_revision)
-    return SourceDetail(
-        **_summary(source, len(active), len(draft)).model_dump(), active=active, draft=draft
-    )
-
-
-def _require_idle(source: KnowledgeSource) -> None:
-    if _is_running(source, datetime.now(UTC)):
-        raise AnalysisInProgressError("This page is being analyzed")
-
-
-async def _draft_chunk(
-    session: AsyncSession, source: KnowledgeSource, chunk_id: UUID
-) -> KnowledgeChunk:
-    chunk = await session.scalar(
-        select(KnowledgeChunk).where(
-            KnowledgeChunk.id == chunk_id,
-            KnowledgeChunk.source_id == source.id,
-            KnowledgeChunk.workspace_id == source.workspace_id,
-        )
-    )
-    if chunk is None:
-        raise ChunkNotFoundError("Chunk not found")
-    if source.draft_revision is None or chunk.revision != source.draft_revision:
-        raise DraftOnlyError("Only the draft can be changed")
-    return chunk
-
-
-async def edit_chunk(
-    session: AsyncSession,
-    workspace_id: UUID,
-    chatbot_id: UUID,
-    source_id: UUID,
-    chunk_id: UUID,
-    *,
-    text: str | None,
-    heading: str | None,
-) -> ChunkInfo:
-    """Change a draft chunk's text and/or heading. Raises ``ValueError`` (pydantic's
-    ``ValidationError``) when the result breaks the chunk rules."""
-    source = await _get(session, workspace_id, chatbot_id, source_id, lock=True)
-    _require_idle(source)
-    chunk = await _draft_chunk(session, source, chunk_id)
-    valid = ExtractedChunk(
-        heading=chunk.heading if heading is None else heading,
-        text=chunk.text if text is None else text,
-    )
-    chunk.heading, chunk.text = valid.heading, valid.text
-    chunk.search_vector = _vector(source.language, valid.heading, valid.text)
-    chunk.edited_by_human = True
-    await session.flush()
-    return _chunk_info(chunk)
-
-
-async def delete_chunk(
-    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, source_id: UUID, chunk_id: UUID
-) -> None:
-    source = await _get(session, workspace_id, chatbot_id, source_id, lock=True)
-    _require_idle(source)
-    await session.delete(await _draft_chunk(session, source, chunk_id))
-    await session.flush()
-
-
-async def approve_source(
-    session: AsyncSession,
-    workspace_id: UUID,
-    chatbot_id: UUID,
-    source_id: UUID,
-    user_id: UUID,
-) -> None:
-    """Make the draft the active revision and delete the old one, in one transaction."""
-    source = await _get(session, workspace_id, chatbot_id, source_id, lock=True)
-    _require_idle(source)
-    draft = source.draft_revision
-    drafted = 0
-    if draft is not None and source.status is not SourceStatus.ANALYZING:
-        drafted = (
-            await session.scalar(
-                select(func.count())
-                .select_from(KnowledgeChunk)
-                .where(KnowledgeChunk.source_id == source.id, KnowledgeChunk.revision == draft)
-            )
-            or 0
-        )
-    if draft is None or drafted == 0:
-        raise NothingToApproveError("There is no draft with content to approve")
-    if source.active_revision is not None:
-        await session.execute(
-            delete(KnowledgeChunk).where(
-                KnowledgeChunk.source_id == source.id,
-                KnowledgeChunk.revision == source.active_revision,
-            )
-        )
-    source.active_revision, source.draft_revision = draft, None
-    source.status = SourceStatus.ACTIVE
-    source.approved_at, source.approved_by = datetime.now(UTC), user_id
-    await session.flush()
-
-
-async def discard_draft(
-    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, source_id: UUID
-) -> None:
-    """Drop the unapproved draft. A page that was never approved disappears with it."""
-    source = await _get(session, workspace_id, chatbot_id, source_id, lock=True)
-    _require_idle(source)
-    if source.draft_revision is not None:
-        await session.execute(
-            delete(KnowledgeChunk).where(
-                KnowledgeChunk.source_id == source.id,
-                KnowledgeChunk.revision == source.draft_revision,
-            )
-        )
-    if source.active_revision is None:
-        await session.delete(source)
-    else:
-        source.draft_revision, source.status = None, SourceStatus.ACTIVE
-    await session.flush()
-
-
-async def delete_source(
-    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, source_id: UUID
-) -> None:
-    source = await _get(session, workspace_id, chatbot_id, source_id, lock=True)
-    _require_idle(source)
-    await session.delete(source)
-    await session.flush()
-
-
-# ---- searching ---------------------------------------------------------------------------
-
-
-async def has_active_knowledge(session: AsyncSession, workspace_id: UUID, chatbot_id: UUID) -> bool:
-    found = await session.scalar(
-        select(KnowledgeSource.id)
-        .where(
-            KnowledgeSource.workspace_id == workspace_id,
-            KnowledgeSource.chatbot_id == chatbot_id,
-            KnowledgeSource.active_revision.is_not(None),
-        )
-        .limit(1)
-    )
-    return found is not None
-
-
-async def search(
-    session: AsyncSession, workspace_id: UUID, chatbot_id: UUID, query: str, limit: int = 4
-) -> list[SearchHit]:
-    """The best-matching *approved* chunks of this chatbot. Any word of the question may
-    match (accents and plural forms included); chunks matching more words rank first."""
-    cleaned = " ".join(_UNSEARCHABLE.sub(" ", query).split())[:MAX_QUERY_CHARACTERS]
-    if not cleaned:
-        return []
-    strict = func.websearch_to_tsquery(
-        cast(KnowledgeSource.language, REGCONFIG), func.unaccent(cleaned)
-    )
-    loose = cast(func.replace(cast(strict, Text), " & ", " | "), TSQUERY)
-    rows = await session.execute(
-        select(KnowledgeSource.url, KnowledgeChunk.heading, KnowledgeChunk.text)
-        .join(KnowledgeSource, KnowledgeSource.id == KnowledgeChunk.source_id)
-        .where(
-            KnowledgeSource.workspace_id == workspace_id,
-            KnowledgeSource.chatbot_id == chatbot_id,
-            KnowledgeChunk.workspace_id == workspace_id,
-            KnowledgeChunk.revision == KnowledgeSource.active_revision,
-            KnowledgeChunk.search_vector.op("@@")(loose),
-        )
-        .order_by(func.ts_rank_cd(KnowledgeChunk.search_vector, loose).desc(), KnowledgeChunk.id)
-        .limit(max(1, min(limit, 10)))
-    )
-    return [
-        SearchHit(source_url=url, heading=heading, text=text) for url, heading, text in rows.all()
-    ]

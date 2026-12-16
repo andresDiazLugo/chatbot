@@ -69,7 +69,7 @@ These were decided with the product owner and are not open:
 
 ### Pieces
 
-- `app/chatbot/knowledge/` (new package inside the chatbot module): `models.py`, `fetcher.py` (safe download), `reader.py` (HTML to text), `extractor.py` (the model call), `service.py` (analysis flow, draft and approval rules, search), `router.py` (admin API), `tool.py` (the `knowledge.search` tool), `policy.py` (reuses the widget's `require_member`, moved to a shared place).
+- `app/chatbot/knowledge/` (new package inside the chatbot module): `models.py`, `fetcher.py` (safe download), `reader.py` (HTML to text), `extractor.py` (the model call), `analysis.py` (the analysis flow), `review.py` (draft and approval rules) and `search.py`, `router.py` (admin API), `tool.py` (the `knowledge.search` tool), `policy.py` (reuses the widget's `require_member`, moved to a shared place).
 - Two tables and one migration. Two management commands (`analyze-page`, `approve-knowledge`) so it can be used and tested without the dashboard.
 
 ### Data model

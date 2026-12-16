@@ -5,13 +5,22 @@ A source is one page of the tenant's site, analyzed for one chatbot. Its chunks 
 answering, and approval swaps them. Only chunks of the active revision are ever searched.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import BigInteger, ForeignKey, Index, UniqueConstraint
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    ForeignKey,
+    Index,
+    UniqueConstraint,
+    cast,
+    func,
+    literal,
+)
+from sqlalchemy.dialects.postgresql import REGCONFIG, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.database import WorkspaceOwnedModel, created_at_column, str_enum
@@ -69,3 +78,23 @@ class KnowledgeChunk(WorkspaceOwnedModel):
     text: Mapped[str]
     search_vector: Mapped[Any] = mapped_column(TSVECTOR)
     edited_by_human: Mapped[bool] = mapped_column(default=False)
+
+
+STALE_AFTER = timedelta(minutes=5)  # an analysis that long without finishing was abandoned
+
+
+def is_running(source: KnowledgeSource, now: datetime) -> bool:
+    """Whether an analysis of ``source`` is in progress: started recently and not finished."""
+    started = source.analysis_started_at
+    return (
+        source.status is SourceStatus.ANALYZING
+        and started is not None
+        and now - started < STALE_AFTER
+    )
+
+
+def search_vector(language: str, heading: str, text: str) -> ColumnElement[object]:
+    """The search vector of a chunk, accent-insensitive, in the source's language."""
+    return func.to_tsvector(
+        cast(literal(language), REGCONFIG), func.unaccent(literal(f"{heading} {text}"))
+    )

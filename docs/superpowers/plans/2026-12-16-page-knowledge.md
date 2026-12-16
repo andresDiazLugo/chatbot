@@ -86,7 +86,7 @@
 ### Task 4: The analysis service
 
 **Files:**
-- Create: `backend/src/app/chatbot/knowledge/service.py`
+- Create: `backend/src/app/chatbot/knowledge/{analysis,review,search}.py` (an analysis run, drafts and approval, search; split from one `service.py` in #80)
 - Move: `backend/src/app/chatbot/widget/policy.py` to `backend/src/app/chatbot/policy.py` (update imports in the widget admin router and its tests)
 - Modify: `backend/src/app/main.py` (expose the `ChatModel`, `None` without a key, as `app.state.chat_model` next to the supervisor), `backend/src/app/chatbot/supervisor.py` only if needed to expose the model
 - Test: `backend/tests/chatbot/knowledge/test_service.py` (integration)
