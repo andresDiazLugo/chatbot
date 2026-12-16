@@ -8,13 +8,16 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
+from fastapi import Depends, Request
 from pydantic import Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.shared.contracts import Contract
+from app.shared.database import get_session
 from app.shared.errors import AppError
 from app.shared.mail import EmailMessage, Mailer
 
@@ -60,7 +63,11 @@ MAX_USER_AGENT_LENGTH = 255
 
 def is_valid_email(email: str) -> bool:
     """Whether ``email`` (already normalized) is safe to use as a mail recipient."""
-    return len(email) <= MAX_EMAIL_LENGTH and _EMAIL.fullmatch(email) is not None
+    return (
+        len(email) <= MAX_EMAIL_LENGTH
+        and "\x00" not in email
+        and _EMAIL.fullmatch(email) is not None
+    )
 
 
 class CreateUser(Contract):
@@ -160,6 +167,14 @@ class InvalidOrExpiredTokenError(AppError):
 
 class SessionNotFoundError(AppError):
     code = "session_not_found"
+
+
+class NotAuthenticatedError(AppError):
+    code = "not_authenticated"
+
+
+class OriginNotAllowedError(AppError):
+    code = "origin_not_allowed"
 
 
 @dataclass(frozen=True, repr=False)
@@ -325,3 +340,18 @@ async def change_password(
     await auth.change_password(
         session, auth_user, current_password, new_password, meta, settings, now=now
     )
+
+
+async def current_user(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AuthenticatedUser:
+    # Imported here: ``http`` imports this module.
+    from app.modules.identity import http
+
+    return await http.require_user(request, session, settings)
+
+
+# The only thing other modules' routers need to require a logged-in user.
+CurrentUser = Annotated[AuthenticatedUser, Depends(current_user)]

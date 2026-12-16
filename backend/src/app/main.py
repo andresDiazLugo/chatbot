@@ -10,11 +10,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
 from app.config import get_settings
+from app.modules.identity.http import install_error_handlers as install_identity_errors
+from app.modules.identity.router import router as identity_router
 from app.modules.system.router import router as system_router
 from app.shared.logging import RequestIdMiddleware, configure_logging
 
@@ -33,9 +36,20 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="MicroHub API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestIdMiddleware)
+    # Added last, so it is the outermost layer and also answers preflights.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.web_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type", "Authorization"],
+        expose_headers=["X-Request-ID"],
+    )
+    install_identity_errors(app)
 
     # Platform modules
     app.include_router(system_router)
+    app.include_router(identity_router)
 
     # Chatbot core: channel webhooks
     app.include_router(whatsapp_router)
