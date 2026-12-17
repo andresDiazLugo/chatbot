@@ -37,7 +37,7 @@ from app.chatbot.knowledge.contract import (
 )
 from app.chatbot.knowledge.fetcher import MAX_URL_CHARS, FetchError, fetch_page
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
-from app.chatbot.request_body import BodyTooLargeError, read_json, validation_failure
+from app.chatbot.request_body import BodyTooLargeError, json_body, read_json, validation_failure
 from app.config import get_settings
 from app.modules.identity.contract import CurrentUser
 from app.modules.workspaces import contract as workspaces
@@ -141,6 +141,7 @@ class _EventStream(StreamingResponse):
 
 @router.post(
     "/analyze",
+    openapi_extra=json_body(AnalyzeBody),
     responses={
         200: {
             "description": "Server-sent events. The schema of each event is "
@@ -186,7 +187,7 @@ async def get_source(
     return await review.get_source(session, workspace_id, chatbot_id, source_id)
 
 
-@router.patch("/sources/{source_id}/chunks/{chunk_id}")
+@router.patch("/sources/{source_id}/chunks/{chunk_id}", openapi_extra=json_body(EditChunkBody))
 async def edit_chunk(
     workspace_id: UUID,
     chatbot_id: UUID,

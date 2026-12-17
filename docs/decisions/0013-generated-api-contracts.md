@@ -26,4 +26,5 @@ The backend and the frontends (the React dashboard, the Flutter app) live in one
 
 - Every API change touches `contracts/` in the same pull request. It is a mechanical `make contracts`.
 - Renaming a route function is a breaking change for generated clients, because it changes the operation id.
+- Routes that read their JSON body by hand declare it with `openapi_extra=json_body(Model)` (in `chatbot/request_body.py`), and a test fails when a route that takes a body does not.
 - Errors are not yet described in the OpenAPI (the handlers build their own bodies); the shape is `{"error": {"code", "message"}}` everywhere. Declaring it per route can come when a client needs it.

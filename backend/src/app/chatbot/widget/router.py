@@ -20,6 +20,7 @@ from app.chatbot import contract as chatbots
 from app.chatbot import intake
 from app.chatbot.contract import ChannelType, ResolvedWebChannel
 from app.chatbot.intake import InboundMessage
+from app.chatbot.request_body import json_body
 from app.chatbot.responder import PlaceholderResponder, Reply, ReplyContext, Responder
 from app.chatbot.router import DeterministicResponder
 from app.chatbot.widget.http import (
@@ -57,20 +58,20 @@ def get_responder(request: Request) -> Responder:
     return DeterministicResponder(fallback=supervisor or PlaceholderResponder())
 
 
-class _KeyBody(BaseModel):
+class VisitorRequest(BaseModel):
     key: str
 
 
-class _Page(BaseModel):
+class PagePayload(BaseModel):
     url: str = ""
     title: str = ""
 
 
-class _MessageBody(BaseModel):
+class MessageRequest(BaseModel):
     key: str
     text: str
     client_message_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")
-    page: _Page = _Page()
+    page: PagePayload = PagePayload()
 
 
 class _FixedResponder:
@@ -219,10 +220,10 @@ async def config(
     return json_response(body, origin, headers=headers)
 
 
-@router.post("/visitors")
+@router.post("/visitors", openapi_extra=json_body(VisitorRequest))
 async def create_visitor(request: Request, session: SessionDep, settings: SettingsDep) -> Response:
     """A new anonymous visitor. The token is shown once and kept by the script."""
-    body = await read_json(request, _KeyBody)
+    body = await read_json(request, VisitorRequest)
     ip = await _ip_limit(session, request, settings)
     channel, origin = await _channel(session, request, body.key)
     await _limit(
@@ -284,7 +285,7 @@ async def history(
     )
 
 
-@router.post("/messages")
+@router.post("/messages", openapi_extra=json_body(MessageRequest))
 async def send_message(
     request: Request,
     session: SessionDep,
@@ -292,7 +293,7 @@ async def send_message(
     responder: Annotated[Responder, Depends(get_responder)],
     authorization: Annotated[str | None, Header()] = None,
 ) -> Response:
-    body = await read_json(request, _MessageBody)
+    body = await read_json(request, MessageRequest)
     await _ip_limit(session, request, settings)
     channel, origin = await _channel(session, request, body.key)
     external_id = await _visitor(session, channel, origin, authorization)
@@ -371,7 +372,7 @@ def _answer_to_retry(earlier: conversations.ReplyLookup, origin: str) -> Respons
 
 
 async def _page_context(
-    session: AsyncSession, channel: ResolvedWebChannel, page: _Page
+    session: AsyncSession, channel: ResolvedWebChannel, page: PagePayload
 ) -> str | None:
     """The context of the rule matching the visitor's page. The browser names the page, so
     a URL of another site, or too long a one, matches nothing."""

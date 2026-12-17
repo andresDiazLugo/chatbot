@@ -24,7 +24,7 @@ from app.chatbot.contract import (
     WebChannelInfo,
 )
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
-from app.chatbot.request_body import BodyTooLargeError, read_json
+from app.chatbot.request_body import BodyTooLargeError, json_body, read_json
 from app.chatbot.widget.pages import MAX_RULES_PER_CHANNEL, PageRule
 from app.modules.identity.contract import CurrentUser
 from app.modules.plans.contract import PlanLimitExceededError
@@ -47,7 +47,9 @@ async def _body[ModelT: BaseModel](request: Request, model: type[ModelT]) -> Mod
     return await read_json(request, model, MAX_BODY_BYTES)
 
 
-@router.post("/chatbots/{chatbot_id}/web-channels", status_code=201)
+@router.post(
+    "/chatbots/{chatbot_id}/web-channels", status_code=201, openapi_extra=json_body(AddWebChannel)
+)
 async def create_web_channel(
     workspace_id: UUID, chatbot_id: UUID, request: Request, session: SessionDep, user: CurrentUser
 ) -> WebChannelInfo:
@@ -64,7 +66,7 @@ async def get_web_channel(
     return await chatbots.get_web_channel(session, workspace_id, channel_id)
 
 
-@router.patch("/web-channels/{channel_id}")
+@router.patch("/web-channels/{channel_id}", openapi_extra=json_body(UpdateWebChannel))
 async def update_web_channel(
     workspace_id: UUID, channel_id: UUID, request: Request, session: SessionDep, user: CurrentUser
 ) -> WebChannelInfo:
@@ -89,7 +91,7 @@ async def list_page_rules(
     return await chatbots.list_page_rules(session, workspace_id, channel_id)
 
 
-@router.put("/web-channels/{channel_id}/page-rules")
+@router.put("/web-channels/{channel_id}/page-rules", openapi_extra=json_body(PageRulesBody))
 async def replace_page_rules(
     workspace_id: UUID, channel_id: UUID, request: Request, session: SessionDep, user: CurrentUser
 ) -> list[PageRuleInfo]:

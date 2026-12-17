@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -100,3 +101,104 @@ def test_the_commands_are_registered_and_check_fails_when_stale(
 
 def test_the_check_error_is_an_app_error() -> None:
     assert issubclass(api_contract.ContractsStaleError, AppError)
+
+
+# Operations that change something and take no JSON body from the caller. Any other POST, PUT
+# or PATCH must declare its body in the contract; a route that reads JSON by hand and is
+# missing here fails ``test_every_operation_that_takes_a_body_declares_it``.
+WITHOUT_BODY = {
+    "auth-logout",
+    "auth-revoke_other_sessions",
+    "whatsapp-receive_messages",  # Meta's signed payload, read raw and verified by signature
+    "knowledge-approve_source",
+    "knowledge-discard_draft",
+    "chatbots-publish_chatbot",
+    "chatbots-restore_version",
+    "web-channels-rotate_key",
+}
+
+BODIES = {
+    "chatbots-create_chatbot": "CreateChatbot",
+    "chatbots-save_draft": "ChatbotConfig-Input",  # a response shows ChatbotConfig too
+    "knowledge-analyze_page": "AnalyzeBody",
+    "knowledge-edit_chunk": "EditChunkBody",
+    "web-channels-create_web_channel": "AddWebChannel",
+    "web-channels-update_web_channel": "UpdateWebChannel",
+    "web-channels-replace_page_rules": "PageRulesBody",
+    "widget-create_visitor": "VisitorRequest",
+    "widget-send_message": "MessageRequest",
+}
+
+
+def operations() -> dict[str, dict[str, Any]]:
+    openapi = json.loads(api_contract.build()["openapi.json"])
+    return {
+        operation["operationId"]: operation
+        for path in openapi["paths"].values()
+        for method, operation in path.items()
+        if method in {"post", "put", "patch"}
+    }
+
+
+def test_every_operation_that_takes_a_body_declares_it() -> None:
+    found = operations()
+
+    undeclared = {name for name, op in found.items() if "requestBody" not in op}
+
+    assert undeclared == WITHOUT_BODY
+
+
+@pytest.mark.parametrize(("operation_id", "model"), sorted(BODIES.items()))
+def test_a_declared_body_is_the_model_the_route_validates(operation_id: str, model: str) -> None:
+    openapi = json.loads(api_contract.build()["openapi.json"])
+    body = operations()[operation_id]["requestBody"]
+
+    assert body["required"] is True
+    assert body["content"]["application/json"]["schema"] == {
+        "$ref": f"#/components/schemas/{model}"
+    }
+    assert openapi["components"]["schemas"][model]["type"] == "object"
+
+
+def references(node: Any) -> list[str]:
+    if isinstance(node, dict):
+        found = [node["$ref"]] if isinstance(node.get("$ref"), str) else []
+        return found + [ref for value in node.values() for ref in references(value)]
+    if isinstance(node, list):
+        return [ref for item in node for ref in references(item)]
+    return []
+
+
+def test_every_reference_in_the_contract_resolves() -> None:
+    openapi = json.loads(api_contract.build()["openapi.json"])
+    schemas = openapi["components"]["schemas"]
+
+    refs = references(openapi)
+
+    assert refs
+    for ref in refs:
+        assert ref.startswith("#/components/schemas/"), ref  # no "#/$defs/..." left behind
+        assert ref.rsplit("/", 1)[1] in schemas, ref
+
+
+def test_the_nested_models_of_a_body_are_in_the_contract() -> None:
+    schemas = json.loads(api_contract.build()["openapi.json"])["components"]["schemas"]
+
+    assert {"ModelSettings", "IdentityPolicy"} <= {n.removesuffix("-Input") for n in schemas}
+    assert {"PromptSections", "PromptSections-Input"} & set(schemas)
+    assert "prompt" in schemas["ChatbotConfig-Input"]["properties"]
+
+
+def test_the_served_openapi_is_the_committed_contract() -> None:
+    from app.main import create_app
+
+    assert json.loads(api_contract.build()["openapi.json"]) == create_app().openapi()
+
+
+def test_a_request_schema_requires_only_what_the_route_requires() -> None:
+    """A field with a default is optional in a request."""
+    schemas = json.loads(api_contract.build()["openapi.json"])["components"]["schemas"]
+
+    assert "required" not in schemas["ChatbotConfig-Input"]  # every field has a default
+    assert sorted(schemas["CreateChatbot"]["required"]) == ["config", "name"]
+    assert "ChatbotConfig" in schemas  # the response side keeps its own, with the defaults set

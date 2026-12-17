@@ -7,6 +7,8 @@ What the backend offers to the frontends, as files. **Generated from the code, n
 | `openapi.json` | Every HTTP route: paths, methods, request and response bodies, status codes. Operation ids are `<tag>-<function>`. |
 | `events/*.schema.json` | The JSON Schema of each streamed message (server-sent events now). OpenAPI cannot describe a stream, so each stream has its own file. |
 
+The request body of each route is in `components.schemas` too. When a response publishes a model with the same name but a slightly different schema, the request side is named `<Model>-Input` (for example `ChatbotConfig-Input`), the same convention FastAPI uses.
+
 ## For the backend
 
 After changing a route, a model or a streamed message:

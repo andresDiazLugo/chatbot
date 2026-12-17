@@ -25,7 +25,7 @@ from app.chatbot.contract import (
     VersionInfo,
 )
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
-from app.chatbot.request_body import BodyTooLargeError, read_json
+from app.chatbot.request_body import BodyTooLargeError, json_body, read_json
 from app.modules.identity.contract import CurrentUser
 from app.modules.plans.contract import PlanLimitExceededError
 from app.shared.database import get_session
@@ -50,7 +50,7 @@ async def list_chatbots(
     return await chatbots.list_chatbots(session, workspace_id)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, openapi_extra=json_body(CreateChatbot))
 async def create_chatbot(
     workspace_id: UUID, request: Request, session: SessionDep, user: CurrentUser
 ) -> ChatbotInfo:
@@ -80,7 +80,7 @@ async def list_versions(
     return await chatbots.list_versions(session, workspace_id, chatbot_id)
 
 
-@router.put("/{chatbot_id}/draft")
+@router.put("/{chatbot_id}/draft", openapi_extra=json_body(ChatbotConfig))
 async def save_draft(
     workspace_id: UUID, chatbot_id: UUID, request: Request, session: SessionDep, user: CurrentUser
 ) -> ChatbotInfo:

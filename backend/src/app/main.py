@@ -8,6 +8,7 @@ Run locally: ``uv run uvicorn app.main:app --reload``
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +18,7 @@ from app.chatbot.admin_router import install_error_handlers as install_chatbot_a
 from app.chatbot.admin_router import router as chatbot_admin_router
 from app.chatbot.knowledge.router import install_error_handlers as install_knowledge_errors
 from app.chatbot.knowledge.router import router as knowledge_router
+from app.chatbot.request_body import add_body_schemas
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
 from app.chatbot.widget.admin_router import install_error_handlers as install_admin_errors
@@ -52,6 +54,12 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         generate_unique_id_function=operation_id,
     )
+
+    def openapi_with_bodies() -> dict[str, Any]:
+        """FastAPI's document plus the bodies that the routes read by hand."""
+        return add_body_schemas(FastAPI.openapi(app))
+
+    app.openapi = openapi_with_bodies  # type: ignore[method-assign]
     app.add_middleware(RequestIdMiddleware)
     # Added last, so it is the outermost layer and also answers preflights. The widget API
     # (/widget/v1) does its own per-channel CORS.

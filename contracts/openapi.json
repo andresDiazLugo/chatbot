@@ -1,6 +1,87 @@
 {
   "components": {
     "schemas": {
+      "AddWebChannel": {
+        "additionalProperties": false,
+        "description": "A chatbot published as an embeddable web chat on these sites.",
+        "properties": {
+          "allowed_origins": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WidgetSettings-Input",
+            "default": {
+              "appearance": {
+                "colors": {
+                  "background": "#FFFFFF",
+                  "bot_bubble": "#F1F3F5",
+                  "primary": "#1E6FD9",
+                  "user_bubble": "#1E6FD9"
+                },
+                "font": "SYSTEM",
+                "launcher": {
+                  "icon": {
+                    "kind": "PRESET",
+                    "name": "chat-1"
+                  },
+                  "label": null,
+                  "offset": {
+                    "x": 20,
+                    "y": 20
+                  },
+                  "position": "BOTTOM_RIGHT",
+                  "shape": "CIRCLE",
+                  "size": "MEDIUM"
+                },
+                "show_powered_by": true,
+                "theme": "AUTO",
+                "window": {
+                  "avatar": null,
+                  "corner_radius": 16,
+                  "input_placeholder": "Write a message",
+                  "size": "MEDIUM",
+                  "subtitle": null,
+                  "title": "Chat",
+                  "welcome_message": "Hi! How can I help you?"
+                }
+              },
+              "behavior": {
+                "activation": "ALWAYS",
+                "daily_message_cap": 500,
+                "triggers": []
+              },
+              "schema_version": 1
+            }
+          }
+        },
+        "required": [
+          "allowed_origins"
+        ],
+        "title": "AddWebChannel",
+        "type": "object"
+      },
+      "AnalyzeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "AnalyzeBody",
+        "type": "object"
+      },
       "Appearance": {
         "additionalProperties": false,
         "properties": {
@@ -56,6 +137,64 @@
         "title": "Appearance",
         "type": "object"
       },
+      "Appearance-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "colors": {
+            "$ref": "#/components/schemas/Colors",
+            "default": {
+              "background": "#FFFFFF",
+              "bot_bubble": "#F1F3F5",
+              "primary": "#1E6FD9",
+              "user_bubble": "#1E6FD9"
+            }
+          },
+          "font": {
+            "$ref": "#/components/schemas/Font",
+            "default": "SYSTEM"
+          },
+          "launcher": {
+            "$ref": "#/components/schemas/Launcher-Input",
+            "default": {
+              "icon": {
+                "kind": "PRESET",
+                "name": "chat-1"
+              },
+              "label": null,
+              "offset": {
+                "x": 20,
+                "y": 20
+              },
+              "position": "BOTTOM_RIGHT",
+              "shape": "CIRCLE",
+              "size": "MEDIUM"
+            }
+          },
+          "show_powered_by": {
+            "default": true,
+            "title": "Show Powered By",
+            "type": "boolean"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme",
+            "default": "AUTO"
+          },
+          "window": {
+            "$ref": "#/components/schemas/WindowAppearance-Input",
+            "default": {
+              "avatar": null,
+              "corner_radius": 16,
+              "input_placeholder": "Write a message",
+              "size": "MEDIUM",
+              "subtitle": null,
+              "title": "Chat",
+              "welcome_message": "Hi! How can I help you?"
+            }
+          }
+        },
+        "title": "Appearance",
+        "type": "object"
+      },
       "Behavior": {
         "additionalProperties": false,
         "properties": {
@@ -99,6 +238,60 @@
                 },
                 {
                   "$ref": "#/components/schemas/ExitIntentTrigger"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Triggers",
+            "type": "array"
+          }
+        },
+        "title": "Behavior",
+        "type": "object"
+      },
+      "Behavior-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "activation": {
+            "default": "ALWAYS",
+            "enum": [
+              "ALWAYS",
+              "ON_EVENT"
+            ],
+            "title": "Activation",
+            "type": "string"
+          },
+          "daily_message_cap": {
+            "default": 500,
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Daily Message Cap",
+            "type": "integer"
+          },
+          "triggers": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "CLICK": "#/components/schemas/ClickTrigger",
+                  "EXIT_INTENT": "#/components/schemas/ExitIntentTrigger",
+                  "SCROLL": "#/components/schemas/ScrollTrigger",
+                  "TIME_ON_PAGE": "#/components/schemas/TimeOnPageTrigger"
+                },
+                "propertyName": "event"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ClickTrigger-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/TimeOnPageTrigger-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/ScrollTrigger-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/ExitIntentTrigger-Input"
                 }
               ]
             },
@@ -179,6 +372,54 @@
             "$ref": "#/components/schemas/ModelSettings",
             "default": {
               "max_output_tokens": 1024,
+              "temperature": 0.3
+            }
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/PromptSections",
+            "default": {
+              "business": "",
+              "role": "",
+              "rules": "",
+              "tone": ""
+            }
+          }
+        },
+        "title": "ChatbotConfig",
+        "type": "object"
+      },
+      "ChatbotConfig-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 80,
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+              "type": "string"
+            },
+            "title": "Enabled Tools",
+            "type": "array"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/IdentityPolicy",
+            "default": {
+              "allow_anonymous": true,
+              "tool_requirements": {}
+            }
+          },
+          "instructions": {
+            "default": "",
+            "description": "Additional free-form instructions",
+            "maxLength": 8000,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelSettings-Input",
+            "default": {
+              "max_output_tokens": 1024,
+              "name": null,
               "temperature": 0.3
             }
           },
@@ -338,6 +579,46 @@
         "title": "ClickTrigger",
         "type": "object"
       },
+      "ClickTrigger-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "CLICK",
+            "default": "CLICK",
+            "title": "Event",
+            "type": "string"
+          },
+          "selector": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Selector",
+            "type": "string"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action",
+          "selector"
+        ],
+        "title": "ClickTrigger",
+        "type": "object"
+      },
       "Colors": {
         "additionalProperties": false,
         "properties": {
@@ -369,6 +650,57 @@
         "title": "Colors",
         "type": "object"
       },
+      "CreateChatbot": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ChatbotConfig-Input"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "config"
+        ],
+        "title": "CreateChatbot",
+        "type": "object"
+      },
+      "EditChunkBody": {
+        "additionalProperties": false,
+        "properties": {
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Heading"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "EditChunkBody",
+        "type": "object"
+      },
       "ExitIntentTrigger": {
         "additionalProperties": false,
         "properties": {
@@ -392,6 +724,39 @@
                 "type": "null"
               }
             ],
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ExitIntentTrigger",
+        "type": "object"
+      },
+      "ExitIntentTrigger-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "EXIT_INTENT",
+            "default": "EXIT_INTENT",
+            "title": "Event",
+            "type": "string"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "title": "Teaser Text"
           }
         },
@@ -534,6 +899,68 @@
         "title": "Launcher",
         "type": "object"
       },
+      "Launcher-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "default": {
+              "kind": "PRESET",
+              "name": "chat-1"
+            },
+            "discriminator": {
+              "mapping": {
+                "PRESET": "#/components/schemas/PresetIcon",
+                "URL": "#/components/schemas/UrlIcon"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PresetIcon"
+              },
+              {
+                "$ref": "#/components/schemas/UrlIcon"
+              }
+            ],
+            "title": "Icon"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "offset": {
+            "$ref": "#/components/schemas/Offset",
+            "default": {
+              "x": 20,
+              "y": 20
+            }
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position",
+            "default": "BOTTOM_RIGHT"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/Shape",
+            "default": "CIRCLE"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size",
+            "default": "MEDIUM"
+          }
+        },
+        "title": "Launcher",
+        "type": "object"
+      },
       "LivenessResponse": {
         "additionalProperties": false,
         "properties": {
@@ -615,6 +1042,37 @@
         "title": "LoginResponse",
         "type": "object"
       },
+      "MessageRequest": {
+        "properties": {
+          "client_message_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,100}$",
+            "title": "Client Message Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PagePayload",
+            "default": {
+              "title": "",
+              "url": ""
+            }
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "client_message_id"
+        ],
+        "title": "MessageRequest",
+        "type": "object"
+      },
       "ModelSettings": {
         "additionalProperties": false,
         "properties": {
@@ -648,6 +1106,40 @@
         "title": "ModelSettings",
         "type": "object"
       },
+      "ModelSettings-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "max_output_tokens": {
+            "default": 1024,
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "None uses the platform default model",
+            "title": "Name"
+          },
+          "temperature": {
+            "default": 0.3,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "title": "ModelSettings",
+        "type": "object"
+      },
       "Offset": {
         "additionalProperties": false,
         "properties": {
@@ -667,6 +1159,114 @@
           }
         },
         "title": "Offset",
+        "type": "object"
+      },
+      "PagePayload": {
+        "properties": {
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "title": "PagePayload",
+        "type": "object"
+      },
+      "PageRule": {
+        "additionalProperties": false,
+        "description": "What the widget does on the pages whose path matches ``url_pattern``.\n\n``context`` stays on the server: the chatbot receives it as reference data and it is\nnever part of the public configuration.",
+        "properties": {
+          "context": {
+            "default": "",
+            "maxLength": 4000,
+            "minLength": 0,
+            "title": "Context",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "greeting": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Greeting"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "suggested_questions": {
+            "default": [],
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Suggested Questions",
+            "type": "array"
+          },
+          "triggers": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "CLICK": "#/components/schemas/ClickTrigger",
+                  "EXIT_INTENT": "#/components/schemas/ExitIntentTrigger",
+                  "SCROLL": "#/components/schemas/ScrollTrigger",
+                  "TIME_ON_PAGE": "#/components/schemas/TimeOnPageTrigger"
+                },
+                "propertyName": "event"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ClickTrigger-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/TimeOnPageTrigger-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/ScrollTrigger-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/ExitIntentTrigger-Input"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Triggers",
+            "type": "array"
+          },
+          "url_pattern": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Url Pattern",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url_pattern"
+        ],
+        "title": "PageRule",
         "type": "object"
       },
       "PageRuleInfo": {
@@ -768,6 +1368,23 @@
           "position"
         ],
         "title": "PageRuleInfo",
+        "type": "object"
+      },
+      "PageRulesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PageRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "PageRulesBody",
         "type": "object"
       },
       "Position": {
@@ -964,6 +1581,46 @@
                 "type": "null"
               }
             ],
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action",
+          "percent"
+        ],
+        "title": "ScrollTrigger",
+        "type": "object"
+      },
+      "ScrollTrigger-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "SCROLL",
+            "default": "SCROLL",
+            "title": "Event",
+            "type": "string"
+          },
+          "percent": {
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Percent",
+            "type": "integer"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "title": "Teaser Text"
           }
         },
@@ -1373,6 +2030,46 @@
         "title": "TimeOnPageTrigger",
         "type": "object"
       },
+      "TimeOnPageTrigger-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "TIME_ON_PAGE",
+            "default": "TIME_ON_PAGE",
+            "title": "Event",
+            "type": "string"
+          },
+          "seconds": {
+            "maximum": 600,
+            "minimum": 1,
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action",
+          "seconds"
+        ],
+        "title": "TimeOnPageTrigger",
+        "type": "object"
+      },
       "TriggerAction": {
         "enum": [
           "SHOW_LAUNCHER",
@@ -1381,6 +2078,42 @@
         ],
         "title": "TriggerAction",
         "type": "string"
+      },
+      "UpdateWebChannel": {
+        "additionalProperties": false,
+        "description": "What to change; a field left out stays as it is.",
+        "properties": {
+          "allowed_origins": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Allowed Origins"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetSettings-Input"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "UpdateWebChannel",
+        "type": "object"
       },
       "UrlIcon": {
         "additionalProperties": false,
@@ -1567,6 +2300,19 @@
         "title": "VersionState",
         "type": "string"
       },
+      "VisitorRequest": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "VisitorRequest",
+        "type": "object"
+      },
       "WebChannelInfo": {
         "additionalProperties": false,
         "properties": {
@@ -1686,6 +2432,64 @@
         "title": "WidgetSettings",
         "type": "object"
       },
+      "WidgetSettings-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "appearance": {
+            "$ref": "#/components/schemas/Appearance-Input",
+            "default": {
+              "colors": {
+                "background": "#FFFFFF",
+                "bot_bubble": "#F1F3F5",
+                "primary": "#1E6FD9",
+                "user_bubble": "#1E6FD9"
+              },
+              "font": "SYSTEM",
+              "launcher": {
+                "icon": {
+                  "kind": "PRESET",
+                  "name": "chat-1"
+                },
+                "label": null,
+                "offset": {
+                  "x": 20,
+                  "y": 20
+                },
+                "position": "BOTTOM_RIGHT",
+                "shape": "CIRCLE",
+                "size": "MEDIUM"
+              },
+              "show_powered_by": true,
+              "theme": "AUTO",
+              "window": {
+                "avatar": null,
+                "corner_radius": 16,
+                "input_placeholder": "Write a message",
+                "size": "MEDIUM",
+                "subtitle": null,
+                "title": "Chat",
+                "welcome_message": "Hi! How can I help you?"
+              }
+            }
+          },
+          "behavior": {
+            "$ref": "#/components/schemas/Behavior-Input",
+            "default": {
+              "activation": "ALWAYS",
+              "daily_message_cap": 500,
+              "triggers": []
+            }
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "title": "WidgetSettings",
+        "type": "object"
+      },
       "WindowAppearance": {
         "additionalProperties": false,
         "properties": {
@@ -1743,6 +2547,85 @@
                 "type": "null"
               }
             ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "default": "Chat",
+            "maxLength": 60,
+            "minLength": 0,
+            "title": "Title",
+            "type": "string"
+          },
+          "welcome_message": {
+            "default": "Hi! How can I help you?",
+            "maxLength": 300,
+            "minLength": 0,
+            "title": "Welcome Message",
+            "type": "string"
+          }
+        },
+        "title": "WindowAppearance",
+        "type": "object"
+      },
+      "WindowAppearance-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "PRESET": "#/components/schemas/PresetIcon",
+                    "URL": "#/components/schemas/UrlIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PresetIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UrlIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Avatar"
+          },
+          "corner_radius": {
+            "default": 16,
+            "maximum": 32,
+            "minimum": 0,
+            "title": "Corner Radius",
+            "type": "integer"
+          },
+          "input_placeholder": {
+            "default": "Write a message",
+            "maxLength": 80,
+            "minLength": 0,
+            "title": "Input Placeholder",
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size",
+            "default": "MEDIUM"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "title": "Subtitle"
           },
           "title": {
@@ -2384,6 +3267,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -2414,6 +3307,16 @@
       "post": {
         "description": "A new anonymous visitor. The token is shown once and kept by the script.",
         "operationId": "widget-create_visitor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitorRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -2490,6 +3393,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatbot"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -2596,6 +3509,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatbotConfig-Input"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -2649,6 +3572,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -3019,6 +3952,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditChunkBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -3300,6 +4243,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWebChannel"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -3404,6 +4357,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebChannel"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -3512,6 +4475,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRulesBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
