@@ -1,0 +1,342 @@
+{
+  "$defs": {
+    "ChunkData": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "title": "Heading",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "heading",
+        "text"
+      ],
+      "title": "ChunkData",
+      "type": "object"
+    },
+    "ChunkEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ChunkData"
+        },
+        "name": {
+          "const": "chunk",
+          "default": "chunk",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "ChunkEvent",
+      "type": "object"
+    },
+    "DoneData": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "title": "Chunks",
+          "type": "integer"
+        },
+        "cost_micro_usd": {
+          "title": "Cost Micro Usd",
+          "type": "integer"
+        },
+        "source_id": {
+          "format": "uuid",
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "chunks",
+        "cost_micro_usd"
+      ],
+      "title": "DoneData",
+      "type": "object"
+    },
+    "DoneEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/DoneData"
+        },
+        "name": {
+          "const": "done",
+          "default": "done",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "DoneEvent",
+      "type": "object"
+    },
+    "ErrorData": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorData",
+      "type": "object"
+    },
+    "ErrorEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ErrorData"
+        },
+        "name": {
+          "const": "error",
+          "default": "error",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "ErrorEvent",
+      "type": "object"
+    },
+    "FetchedData": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes"
+      ],
+      "title": "FetchedData",
+      "type": "object"
+    },
+    "FetchedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FetchedData"
+        },
+        "name": {
+          "const": "fetched",
+          "default": "fetched",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "FetchedEvent",
+      "type": "object"
+    },
+    "FetchingData": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "FetchingData",
+      "type": "object"
+    },
+    "FetchingEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FetchingData"
+        },
+        "name": {
+          "const": "fetching",
+          "default": "fetching",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "FetchingEvent",
+      "type": "object"
+    },
+    "ReadingData": {
+      "additionalProperties": false,
+      "properties": {
+        "characters": {
+          "title": "Characters",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title",
+        "characters",
+        "truncated"
+      ],
+      "title": "ReadingData",
+      "type": "object"
+    },
+    "ReadingEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ReadingData"
+        },
+        "name": {
+          "const": "reading",
+          "default": "reading",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "ReadingEvent",
+      "type": "object"
+    },
+    "SectionData": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "total"
+      ],
+      "title": "SectionData",
+      "type": "object"
+    },
+    "SectionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/SectionData"
+        },
+        "name": {
+          "const": "section",
+          "default": "section",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "SectionEvent",
+      "type": "object"
+    },
+    "StartedData": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "StartedData",
+      "type": "object"
+    },
+    "StartedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/StartedData"
+        },
+        "name": {
+          "const": "started",
+          "default": "started",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "StartedEvent",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "chunk": "#/$defs/ChunkEvent",
+      "done": "#/$defs/DoneEvent",
+      "error": "#/$defs/ErrorEvent",
+      "fetched": "#/$defs/FetchedEvent",
+      "fetching": "#/$defs/FetchingEvent",
+      "reading": "#/$defs/ReadingEvent",
+      "section": "#/$defs/SectionEvent",
+      "started": "#/$defs/StartedEvent"
+    },
+    "propertyName": "name"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/StartedEvent"
+    },
+    {
+      "$ref": "#/$defs/FetchingEvent"
+    },
+    {
+      "$ref": "#/$defs/FetchedEvent"
+    },
+    {
+      "$ref": "#/$defs/ReadingEvent"
+    },
+    {
+      "$ref": "#/$defs/SectionEvent"
+    },
+    {
+      "$ref": "#/$defs/ChunkEvent"
+    },
+    {
+      "$ref": "#/$defs/DoneEvent"
+    },
+    {
+      "$ref": "#/$defs/ErrorEvent"
+    }
+  ],
+  "title": "KnowledgeAnalysisEvent"
+}

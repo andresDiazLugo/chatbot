@@ -28,6 +28,7 @@ from app.modules.identity.router import router as identity_router
 from app.modules.system.router import router as system_router
 from app.shared.http_errors import validation_error_handler
 from app.shared.logging import RequestIdMiddleware, configure_logging
+from app.shared.openapi import operation_id
 
 
 def create_app() -> FastAPI:
@@ -43,7 +44,12 @@ def create_app() -> FastAPI:
             app.state.chat_model = supervisor.chat_model if supervisor else None
             yield
 
-    app = FastAPI(title="MicroHub API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="MicroHub API",
+        version="0.1.0",
+        lifespan=lifespan,
+        generate_unique_id_function=operation_id,
+    )
     app.add_middleware(RequestIdMiddleware)
     # Added last, so it is the outermost layer and also answers preflights. The widget API
     # (/widget/v1) does its own per-channel CORS.

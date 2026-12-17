@@ -12,6 +12,7 @@ Monorepo ([ADR-0005](../decisions/0005-monorepo.md)). Directories are created wh
 │   ├── decisions/         # ADRs + open decisions register
 │   └── roadmap.md
 ├── backend/               # FastAPI backend (see backend/README.md)
+├── contracts/             # generated API contracts for the frontends (OpenAPI + event schemas)
 ├── user-app/              # Flutter user app (owned by the frontend developer)
 ├── dashboard-app/         # React organization dashboard (FSD)
 └── admin-app/             # React platform administration dashboard (future)

@@ -88,7 +88,7 @@ text and reduced-motion support.
 
 ### API contracts
 
-Use OpenAPI as the contract between backend and clients.
+Use OpenAPI as the contract between backend and clients. The backend generates it, with the JSON Schema of the streamed events, into [`contracts/`](../../contracts/README.md) ([ADR-0013](../decisions/0013-generated-api-contracts.md)); clients generate their types from those files and never write request or response types by hand.
 
 Prefer generated clients or a documented contract-validation process for Dart and TypeScript. Avoid independently maintained request/response definitions drifting over time.
 

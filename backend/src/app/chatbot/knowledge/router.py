@@ -139,7 +139,16 @@ class _EventStream(StreamingResponse):
                 await asyncio.shield(self._release())
 
 
-@router.post("/analyze")
+@router.post(
+    "/analyze",
+    responses={
+        200: {
+            "description": "Server-sent events. The schema of each event is "
+            "`contracts/events/knowledge-analysis.schema.json`.",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        }
+    },
+)
 async def analyze_page(
     workspace_id: UUID,
     chatbot_id: UUID,

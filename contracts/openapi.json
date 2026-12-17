@@ -1,0 +1,2957 @@
+{
+  "components": {
+    "schemas": {
+      "Appearance": {
+        "additionalProperties": false,
+        "properties": {
+          "colors": {
+            "$ref": "#/components/schemas/Colors",
+            "default": {
+              "background": "#FFFFFF",
+              "bot_bubble": "#F1F3F5",
+              "primary": "#1E6FD9",
+              "user_bubble": "#1E6FD9"
+            }
+          },
+          "font": {
+            "$ref": "#/components/schemas/Font",
+            "default": "SYSTEM"
+          },
+          "launcher": {
+            "$ref": "#/components/schemas/Launcher",
+            "default": {
+              "icon": {
+                "kind": "PRESET",
+                "name": "chat-1"
+              },
+              "offset": {
+                "x": 20,
+                "y": 20
+              },
+              "position": "BOTTOM_RIGHT",
+              "shape": "CIRCLE",
+              "size": "MEDIUM"
+            }
+          },
+          "show_powered_by": {
+            "default": true,
+            "title": "Show Powered By",
+            "type": "boolean"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme",
+            "default": "AUTO"
+          },
+          "window": {
+            "$ref": "#/components/schemas/WindowAppearance",
+            "default": {
+              "corner_radius": 16,
+              "input_placeholder": "Write a message",
+              "size": "MEDIUM",
+              "title": "Chat",
+              "welcome_message": "Hi! How can I help you?"
+            }
+          }
+        },
+        "title": "Appearance",
+        "type": "object"
+      },
+      "Behavior": {
+        "additionalProperties": false,
+        "properties": {
+          "activation": {
+            "default": "ALWAYS",
+            "enum": [
+              "ALWAYS",
+              "ON_EVENT"
+            ],
+            "title": "Activation",
+            "type": "string"
+          },
+          "daily_message_cap": {
+            "default": 500,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Daily Message Cap",
+            "type": "integer"
+          },
+          "triggers": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "CLICK": "#/components/schemas/ClickTrigger",
+                  "EXIT_INTENT": "#/components/schemas/ExitIntentTrigger",
+                  "SCROLL": "#/components/schemas/ScrollTrigger",
+                  "TIME_ON_PAGE": "#/components/schemas/TimeOnPageTrigger"
+                },
+                "propertyName": "event"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ClickTrigger"
+                },
+                {
+                  "$ref": "#/components/schemas/TimeOnPageTrigger"
+                },
+                {
+                  "$ref": "#/components/schemas/ScrollTrigger"
+                },
+                {
+                  "$ref": "#/components/schemas/ExitIntentTrigger"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Triggers",
+            "type": "array"
+          }
+        },
+        "title": "Behavior",
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 1000,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1000,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "ChannelStatus": {
+        "enum": [
+          "ACTIVE",
+          "DISABLED"
+        ],
+        "title": "ChannelStatus",
+        "type": "string"
+      },
+      "ChannelType": {
+        "enum": [
+          "API",
+          "WHATSAPP",
+          "WEB_WIDGET"
+        ],
+        "title": "ChannelType",
+        "type": "string"
+      },
+      "ChunkInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "edited_by_human": {
+            "title": "Edited By Human",
+            "type": "boolean"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "position",
+          "heading",
+          "text",
+          "edited_by_human"
+        ],
+        "title": "ChunkInfo",
+        "type": "object"
+      },
+      "ClickTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "CLICK",
+            "default": "CLICK",
+            "title": "Event",
+            "type": "string"
+          },
+          "selector": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Selector",
+            "type": "string"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action",
+          "selector"
+        ],
+        "title": "ClickTrigger",
+        "type": "object"
+      },
+      "Colors": {
+        "additionalProperties": false,
+        "properties": {
+          "background": {
+            "default": "#FFFFFF",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Background",
+            "type": "string"
+          },
+          "bot_bubble": {
+            "default": "#F1F3F5",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Bot Bubble",
+            "type": "string"
+          },
+          "primary": {
+            "default": "#1E6FD9",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Primary",
+            "type": "string"
+          },
+          "user_bubble": {
+            "default": "#1E6FD9",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "User Bubble",
+            "type": "string"
+          }
+        },
+        "title": "Colors",
+        "type": "object"
+      },
+      "ExitIntentTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "EXIT_INTENT",
+            "default": "EXIT_INTENT",
+            "title": "Event",
+            "type": "string"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ExitIntentTrigger",
+        "type": "object"
+      },
+      "Font": {
+        "enum": [
+          "SYSTEM",
+          "SERIF",
+          "MONO"
+        ],
+        "title": "Font",
+        "type": "string"
+      },
+      "ForgotPasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ForgotPasswordRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Launcher": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "default": {
+              "kind": "PRESET",
+              "name": "chat-1"
+            },
+            "discriminator": {
+              "mapping": {
+                "PRESET": "#/components/schemas/PresetIcon",
+                "URL": "#/components/schemas/UrlIcon"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PresetIcon"
+              },
+              {
+                "$ref": "#/components/schemas/UrlIcon"
+              }
+            ],
+            "title": "Icon"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "offset": {
+            "$ref": "#/components/schemas/Offset",
+            "default": {
+              "x": 20,
+              "y": 20
+            }
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position",
+            "default": "BOTTOM_RIGHT"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/Shape",
+            "default": "CIRCLE"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size",
+            "default": "MEDIUM"
+          }
+        },
+        "title": "Launcher",
+        "type": "object"
+      },
+      "LivenessResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "LivenessResponse",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "enum": [
+              "web",
+              "mobile"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1000,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "client"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "description": "``token`` and ``expires_at`` are present only for ``client: \"mobile\"``.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserInfo"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "title": "LoginResponse",
+        "type": "object"
+      },
+      "Offset": {
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "title": "Offset",
+        "type": "object"
+      },
+      "PageRuleInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "default": "",
+            "maxLength": 4000,
+            "minLength": 0,
+            "title": "Context",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "greeting": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Greeting"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "suggested_questions": {
+            "default": [],
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Suggested Questions",
+            "type": "array"
+          },
+          "triggers": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "CLICK": "#/components/schemas/ClickTrigger",
+                  "EXIT_INTENT": "#/components/schemas/ExitIntentTrigger",
+                  "SCROLL": "#/components/schemas/ScrollTrigger",
+                  "TIME_ON_PAGE": "#/components/schemas/TimeOnPageTrigger"
+                },
+                "propertyName": "event"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ClickTrigger"
+                },
+                {
+                  "$ref": "#/components/schemas/TimeOnPageTrigger"
+                },
+                {
+                  "$ref": "#/components/schemas/ScrollTrigger"
+                },
+                {
+                  "$ref": "#/components/schemas/ExitIntentTrigger"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Triggers",
+            "type": "array"
+          },
+          "url_pattern": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Url Pattern",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url_pattern",
+          "id",
+          "position"
+        ],
+        "title": "PageRuleInfo",
+        "type": "object"
+      },
+      "Position": {
+        "enum": [
+          "BOTTOM_RIGHT",
+          "BOTTOM_LEFT"
+        ],
+        "title": "Position",
+        "type": "string"
+      },
+      "PresetIcon": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "PRESET",
+            "default": "PRESET",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PresetIcon",
+        "type": "object"
+      },
+      "ReadinessResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Database",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database"
+        ],
+        "title": "ReadinessResponse",
+        "type": "object"
+      },
+      "RegisterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "locale": {
+            "default": "es-AR",
+            "maxLength": 35,
+            "title": "Locale",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1000,
+            "title": "Password",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "America/Argentina/Buenos_Aires",
+            "maxLength": 64,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "display_name"
+        ],
+        "title": "RegisterRequest",
+        "type": "object"
+      },
+      "ResetPasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "new_password": {
+            "maxLength": 1000,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 300,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "ResetPasswordRequest",
+        "type": "object"
+      },
+      "RevokedResponse": {
+        "properties": {
+          "revoked": {
+            "title": "Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "title": "RevokedResponse",
+        "type": "object"
+      },
+      "ScrollTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "SCROLL",
+            "default": "SCROLL",
+            "title": "Event",
+            "type": "string"
+          },
+          "percent": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Percent",
+            "type": "integer"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action",
+          "percent"
+        ],
+        "title": "ScrollTrigger",
+        "type": "object"
+      },
+      "SessionClient": {
+        "enum": [
+          "WEB",
+          "MOBILE"
+        ],
+        "title": "SessionClient",
+        "type": "string"
+      },
+      "SessionInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/SessionClient"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          }
+        },
+        "required": [
+          "id",
+          "client",
+          "user_agent",
+          "ip_address",
+          "created_at",
+          "last_seen_at",
+          "current"
+        ],
+        "title": "SessionInfo",
+        "type": "object"
+      },
+      "Shape": {
+        "enum": [
+          "CIRCLE",
+          "ROUNDED_SQUARE",
+          "BUBBLE",
+          "PILL"
+        ],
+        "title": "Shape",
+        "type": "string"
+      },
+      "Size": {
+        "enum": [
+          "SMALL",
+          "MEDIUM",
+          "LARGE"
+        ],
+        "title": "Size",
+        "type": "string"
+      },
+      "SourceDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkInfo"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "active_chunks": {
+            "title": "Active Chunks",
+            "type": "integer"
+          },
+          "active_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision"
+          },
+          "analyzed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyzed At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "cost_micro_usd": {
+            "title": "Cost Micro Usd",
+            "type": "integer"
+          },
+          "draft": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkInfo"
+            },
+            "title": "Draft",
+            "type": "array"
+          },
+          "draft_chunks": {
+            "title": "Draft Chunks",
+            "type": "integer"
+          },
+          "draft_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Revision"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "status",
+          "active_revision",
+          "draft_revision",
+          "active_chunks",
+          "draft_chunks",
+          "analyzed_at",
+          "approved_at",
+          "cost_micro_usd",
+          "error_code",
+          "active",
+          "draft"
+        ],
+        "title": "SourceDetail",
+        "type": "object"
+      },
+      "SourceStatus": {
+        "enum": [
+          "ANALYZING",
+          "DRAFT",
+          "ACTIVE",
+          "FAILED"
+        ],
+        "title": "SourceStatus",
+        "type": "string"
+      },
+      "SourceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active_chunks": {
+            "title": "Active Chunks",
+            "type": "integer"
+          },
+          "active_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision"
+          },
+          "analyzed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyzed At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "cost_micro_usd": {
+            "title": "Cost Micro Usd",
+            "type": "integer"
+          },
+          "draft_chunks": {
+            "title": "Draft Chunks",
+            "type": "integer"
+          },
+          "draft_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Revision"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "status",
+          "active_revision",
+          "draft_revision",
+          "active_chunks",
+          "draft_chunks",
+          "analyzed_at",
+          "approved_at",
+          "cost_micro_usd",
+          "error_code"
+        ],
+        "title": "SourceSummary",
+        "type": "object"
+      },
+      "StatusResponse": {
+        "properties": {
+          "status": {
+            "const": "check_your_email",
+            "default": "check_your_email",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "StatusResponse",
+        "type": "object"
+      },
+      "Theme": {
+        "enum": [
+          "AUTO",
+          "LIGHT",
+          "DARK"
+        ],
+        "title": "Theme",
+        "type": "string"
+      },
+      "TimeOnPageTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TriggerAction"
+          },
+          "event": {
+            "const": "TIME_ON_PAGE",
+            "default": "TIME_ON_PAGE",
+            "title": "Event",
+            "type": "string"
+          },
+          "seconds": {
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "teaser_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teaser Text"
+          }
+        },
+        "required": [
+          "action",
+          "seconds"
+        ],
+        "title": "TimeOnPageTrigger",
+        "type": "object"
+      },
+      "TriggerAction": {
+        "enum": [
+          "SHOW_LAUNCHER",
+          "OPEN_CHAT",
+          "SHOW_TEASER"
+        ],
+        "title": "TriggerAction",
+        "type": "string"
+      },
+      "UrlIcon": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "URL",
+            "default": "URL",
+            "title": "Kind",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 500,
+            "minLength": 9,
+            "pattern": "^https://[^\\s]+$",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "UrlIcon",
+        "type": "object"
+      },
+      "UserInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UserStatus"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "email",
+          "status"
+        ],
+        "title": "UserInfo",
+        "type": "object"
+      },
+      "UserStatus": {
+        "enum": [
+          "ACTIVE",
+          "SUSPENDED"
+        ],
+        "title": "UserStatus",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerifyEmailRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 300,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "VerifyEmailRequest",
+        "type": "object"
+      },
+      "WebChannelInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_origins": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "chatbot_id": {
+            "format": "uuid",
+            "title": "Chatbot Id",
+            "type": "string"
+          },
+          "external_account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Account Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WidgetSettings"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChannelStatus"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChannelType"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "chatbot_id",
+          "type",
+          "external_account_id",
+          "status",
+          "public_key",
+          "allowed_origins",
+          "settings"
+        ],
+        "title": "WebChannelInfo",
+        "type": "object"
+      },
+      "WidgetSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "appearance": {
+            "$ref": "#/components/schemas/Appearance",
+            "default": {
+              "colors": {
+                "background": "#FFFFFF",
+                "bot_bubble": "#F1F3F5",
+                "primary": "#1E6FD9",
+                "user_bubble": "#1E6FD9"
+              },
+              "font": "SYSTEM",
+              "launcher": {
+                "icon": {
+                  "kind": "PRESET",
+                  "name": "chat-1"
+                },
+                "offset": {
+                  "x": 20,
+                  "y": 20
+                },
+                "position": "BOTTOM_RIGHT",
+                "shape": "CIRCLE",
+                "size": "MEDIUM"
+              },
+              "show_powered_by": true,
+              "theme": "AUTO",
+              "window": {
+                "corner_radius": 16,
+                "input_placeholder": "Write a message",
+                "size": "MEDIUM",
+                "title": "Chat",
+                "welcome_message": "Hi! How can I help you?"
+              }
+            }
+          },
+          "behavior": {
+            "$ref": "#/components/schemas/Behavior",
+            "default": {
+              "activation": "ALWAYS",
+              "daily_message_cap": 500,
+              "triggers": []
+            }
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "title": "WidgetSettings",
+        "type": "object"
+      },
+      "WindowAppearance": {
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "PRESET": "#/components/schemas/PresetIcon",
+                    "URL": "#/components/schemas/UrlIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PresetIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UrlIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
+          "corner_radius": {
+            "default": 16,
+            "maximum": 32.0,
+            "minimum": 0.0,
+            "title": "Corner Radius",
+            "type": "integer"
+          },
+          "input_placeholder": {
+            "default": "Write a message",
+            "maxLength": 80,
+            "minLength": 0,
+            "title": "Input Placeholder",
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size",
+            "default": "MEDIUM"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "default": "Chat",
+            "maxLength": 60,
+            "minLength": 0,
+            "title": "Title",
+            "type": "string"
+          },
+          "welcome_message": {
+            "default": "Hi! How can I help you?",
+            "maxLength": 300,
+            "minLength": 0,
+            "title": "Welcome Message",
+            "type": "string"
+          }
+        },
+        "title": "WindowAppearance",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "MicroHub API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "operationId": "auth-login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "auth-logout",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "auth-me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password/change": {
+      "post": {
+        "operationId": "auth-change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password/forgot": {
+      "post": {
+        "operationId": "auth-forgot_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forgot Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password/reset": {
+      "post": {
+        "operationId": "auth-reset_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "operationId": "auth-register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/sessions": {
+      "get": {
+        "operationId": "auth-sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionInfo"
+                  },
+                  "title": "Response Auth-Sessions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/sessions/revoke-others": {
+      "post": {
+        "operationId": "auth-revoke_other_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke Other Sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/sessions/{session_id}": {
+      "delete": {
+        "operationId": "auth-revoke_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "operationId": "auth-verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "system-live",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "system-ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/webhooks/whatsapp": {
+      "get": {
+        "operationId": "whatsapp-verify_subscription",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hub.mode",
+            "required": true,
+            "schema": {
+              "title": "Hub.Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hub.verify_token",
+            "required": true,
+            "schema": {
+              "title": "Hub.Verify Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hub.challenge",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Hub.Challenge",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Subscription",
+        "tags": [
+          "whatsapp"
+        ]
+      },
+      "post": {
+        "operationId": "whatsapp-receive_messages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Whatsapp-Receive Messages",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Receive Messages",
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
+    "/widget/v1/config": {
+      "get": {
+        "description": "The look and behavior, and per page the triggers and texts. Never the page context.",
+        "operationId": "widget-config",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Config",
+        "tags": [
+          "widget"
+        ]
+      }
+    },
+    "/widget/v1/messages": {
+      "get": {
+        "description": "The visitor's own conversation, so the chat survives a page load.",
+        "operationId": "widget-history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "widget"
+        ]
+      },
+      "post": {
+        "operationId": "widget-send_message",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Message",
+        "tags": [
+          "widget"
+        ]
+      }
+    },
+    "/widget/v1/visitors": {
+      "post": {
+        "description": "A new anonymous visitor. The token is shown once and kept by the script.",
+        "operationId": "widget-create_visitor",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Visitor",
+        "tags": [
+          "widget"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/analyze": {
+      "post": {
+        "operationId": "knowledge-analyze_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events. The schema of each event is `contracts/events/knowledge-analysis.schema.json`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Page",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/sources": {
+      "get": {
+        "operationId": "knowledge-list_sources",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceSummary"
+                  },
+                  "title": "Response Knowledge-List Sources",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sources",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/sources/{source_id}": {
+      "delete": {
+        "operationId": "knowledge-delete_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Source",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "get": {
+        "operationId": "knowledge-get_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/sources/{source_id}/approve": {
+      "post": {
+        "operationId": "knowledge-approve_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Source",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/sources/{source_id}/chunks/{chunk_id}": {
+      "delete": {
+        "operationId": "knowledge-delete_chunk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Chunk",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "patch": {
+        "operationId": "knowledge-edit_chunk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Chunk",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/sources/{source_id}/discard-draft": {
+      "post": {
+        "operationId": "knowledge-discard_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Draft",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/web-channels": {
+      "post": {
+        "operationId": "web-channels-create_web_channel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebChannelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Web Channel",
+        "tags": [
+          "web-channels"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/web-channels/{channel_id}": {
+      "get": {
+        "operationId": "web-channels-get_web_channel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebChannelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Web Channel",
+        "tags": [
+          "web-channels"
+        ]
+      },
+      "patch": {
+        "operationId": "web-channels-update_web_channel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebChannelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Web Channel",
+        "tags": [
+          "web-channels"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/web-channels/{channel_id}/page-rules": {
+      "get": {
+        "operationId": "web-channels-list_page_rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PageRuleInfo"
+                  },
+                  "title": "Response Web-Channels-List Page Rules",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Page Rules",
+        "tags": [
+          "web-channels"
+        ]
+      },
+      "put": {
+        "operationId": "web-channels-replace_page_rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PageRuleInfo"
+                  },
+                  "title": "Response Web-Channels-Replace Page Rules",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Page Rules",
+        "tags": [
+          "web-channels"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/web-channels/{channel_id}/rotate-key": {
+      "post": {
+        "operationId": "web-channels-rotate_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebChannelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Key",
+        "tags": [
+          "web-channels"
+        ]
+      }
+    }
+  }
+}

@@ -22,6 +22,7 @@ A multi-tenant **chatbot platform with micro-apps**. Tenants create chatbots and
 | `DESIGN.md` | Shared visual design system and UI guidelines | Frontend design |
 | `odd/` | Organic Driven Development workflow and task tracking | Development workflow |
 | `skills/` | Repository skills for ODD, shadcn, React, composition, and UI review | Agent guidance |
+| `contracts/` | Generated API contracts: the OpenAPI and the JSON Schema of streamed events that every frontend consumes | Backend writes, frontends read |
 | `docs/architecture/` | Architecture baseline, one topic per file | — |
 | `docs/decisions/` | ADRs and the open decisions register | — |
 | `docs/roadmap.md` | Milestones | — |
@@ -40,6 +41,15 @@ Directories are created when work starts on them, not in advance. A more specifi
 8. **Deterministic first.** Greetings, commands, and known states do not call an LLM.
 9. **No speculative infrastructure.** No microservices, Redis, brokers, or Kubernetes without an agreed, recorded need (ADR).
 10. **Open source infrastructure.** Every dependency and infrastructure service must be free to self-host. Paid model APIs are the exception ([ADR-0009](docs/decisions/0009-llm-provider.md)).
+
+## API contracts (backend and frontends)
+
+The backend is the source of truth for everything the frontends call. [`contracts/`](contracts/README.md) holds it as files, generated from the code ([ADR-0013](docs/decisions/0013-generated-api-contracts.md)).
+
+- **Never edit `contracts/` by hand.** Run `make contracts` (or `uv run python -m app.cli export-contracts` in `backend/`) and commit the result.
+- **Backend:** any change to a route, a request or response model, a status code or a streamed message regenerates and commits `contracts/` in the same pull request; a test fails otherwise. A breaking change (removing or renaming a route, field or event, or changing a type) is named in the pull request description. Renaming a route function changes its operation id (`<tag>-<function>`), which is also a breaking change for generated clients.
+- **Realtime messages (SSE, and WebSockets if they arrive):** one Pydantic model per message in the module's `contract.py`, built through that model when sent, and exported as a JSON Schema in `contracts/events/`.
+- **Frontends (agents included):** every call to the backend, whether HTTP, SSE or WebSocket, uses types and paths generated from `contracts/`. Never write request or response types, paths or event shapes by hand. If the contract lacks something you need, ask the backend to add it instead of working around it.
 
 ## Working rules
 

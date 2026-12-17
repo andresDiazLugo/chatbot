@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from pydantic import JsonValue
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chatbot.contract import ChannelStatus, ChannelType, ChatbotNotFoundError
 from app.chatbot.knowledge.contract import (
+    EVENT_DATA,
     AnalysisEvent,
     AnalysisInProgressError,
     AnalysisTicket,
@@ -197,8 +197,10 @@ async def start_analysis(
     )
 
 
-def _event(name: str, **data: JsonValue) -> AnalysisEvent:
-    return AnalysisEvent(name=name, data=data)
+def _event(name: str, **data: object) -> AnalysisEvent:
+    """An event whose payload is checked against the published schema (``EVENT_DATA``)."""
+    payload = EVENT_DATA[name](**data)
+    return AnalysisEvent(name=name, data=payload.model_dump(mode="json"))
 
 
 async def _locked_source(session: AsyncSession, ticket: AnalysisTicket) -> KnowledgeSource | None:
@@ -311,7 +313,7 @@ async def analyze_page(
                     session.add(row)
                     await session.commit()
                 position += 1
-                yield _event("chunk", id=str(chunk_id), heading=found.heading, text=found.text)
+                yield _event("chunk", id=chunk_id, heading=found.heading, text=found.text)
 
         async with session_factory() as session:
             source = await _locked_source(session, ticket)
@@ -330,9 +332,7 @@ async def analyze_page(
             source.cost_micro_usd = usage.cost
             source.error_code = None
             await session.commit()
-        yield _event(
-            "done", source_id=str(ticket.source_id), chunks=position, cost_micro_usd=usage.cost
-        )
+        yield _event("done", source_id=ticket.source_id, chunks=position, cost_micro_usd=usage.cost)
     except _AnalysisFailedError as failure:
         await _abandon(session_factory, ticket, failure.code, usage)
         yield _event("error", code=failure.code, message=_MESSAGES[failure.code])

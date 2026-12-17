@@ -5,7 +5,7 @@ PNPM ?= pnpm
 API_PORT ?= 8000
 API_URL ?= http://localhost:$(API_PORT)
 
-.PHONY: help dev db stop backend dashboard
+.PHONY: help dev db stop backend dashboard contracts
 
 help:
 	@echo "make dev        Start PostgreSQL and Mailpit, then the API and the dashboard (Ctrl+C stops both)"
@@ -13,6 +13,7 @@ help:
 	@echo "make stop       Stop PostgreSQL and Mailpit"
 	@echo "make backend    Start only the API   (http://localhost:$(API_PORT))"
 	@echo "make dashboard  Start only the dashboard (http://localhost:5173)"
+	@echo "make contracts  Regenerate contracts/ (the API contract for the frontends) after changing the API"
 
 dev: db
 	@$(MAKE) -j2 backend dashboard
@@ -30,3 +31,6 @@ backend:
 dashboard:
 	@test -d dashboard-app/node_modules || $(PNPM) --dir dashboard-app install --frozen-lockfile
 	@cd dashboard-app && VITE_API_URL=$(API_URL) $(PNPM) dev
+
+contracts:
+	@cd backend && uv run python -m app.cli export-contracts
