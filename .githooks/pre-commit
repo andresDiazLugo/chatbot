@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -e
+
+repo_root="$(git rev-parse --show-toplevel)"
+
+echo "Running frontend builds before commit..."
+cd "$repo_root/frontend"
+
+pnpm.cmd --filter microhub-dashboard lint
+pnpm.cmd --filter microhub-admin lint
+pnpm.cmd --filter microhub-dashboard build
+pnpm.cmd --filter microhub-admin build
+
+echo "Frontend builds passed."

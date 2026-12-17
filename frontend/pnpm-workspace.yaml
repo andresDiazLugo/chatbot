@@ -1,0 +1,7 @@
+packages:
+  - admin-app
+  - dashboard-app
+  - shared
+
+allowBuilds:
+  esbuild: false

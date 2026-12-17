@@ -68,8 +68,9 @@ Other commands: `make db` (only Docker services), `make stop` (stop them), `make
 |---|---|
 | [`backend/`](backend/README.md) | API, modules, micro-apps. **Start here.** |
 | `user-app/` | Flutter user application (not created yet) |
-| [`dashboard-app/`](dashboard-app/) | Organization dashboard (React, FSD) |
-| `admin-app/` | Platform admin dashboard (planned separately) |
+| [`frontend/dashboard-app/`](frontend/dashboard-app/) | Organization dashboard (React, FSD) |
+| [`frontend/admin-app/`](frontend/admin-app/) | Platform admin dashboard (planned separately) |
+| [`frontend/shared/`](frontend/shared/) | Shared frontend UI, API, config, and utilities |
 | [`docs/architecture/`](docs/architecture/00-overview.md) | Architecture, one topic per file |
 | [`docs/decisions/`](docs/decisions/README.md) | Decisions (ADRs) and open questions |
 | [`docs/roadmap.md`](docs/roadmap.md) | Milestones |
