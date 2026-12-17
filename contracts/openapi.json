@@ -148,6 +148,117 @@
         "title": "ChannelType",
         "type": "string"
       },
+      "ChatbotConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 80,
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+              "type": "string"
+            },
+            "title": "Enabled Tools",
+            "type": "array"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/IdentityPolicy",
+            "default": {
+              "allow_anonymous": true,
+              "tool_requirements": {}
+            }
+          },
+          "instructions": {
+            "default": "",
+            "description": "Additional free-form instructions",
+            "maxLength": 8000,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelSettings",
+            "default": {
+              "max_output_tokens": 1024,
+              "temperature": 0.3
+            }
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/PromptSections",
+            "default": {
+              "business": "",
+              "role": "",
+              "rules": "",
+              "tone": ""
+            }
+          }
+        },
+        "title": "ChatbotConfig",
+        "type": "object"
+      },
+      "ChatbotInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Version"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChatbotStatus"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "name",
+          "status",
+          "published_version",
+          "draft_version"
+        ],
+        "title": "ChatbotInfo",
+        "type": "object"
+      },
+      "ChatbotStatus": {
+        "enum": [
+          "DRAFT",
+          "ACTIVE",
+          "PAUSED",
+          "ARCHIVED"
+        ],
+        "title": "ChatbotStatus",
+        "type": "string"
+      },
       "ChunkInfo": {
         "additionalProperties": false,
         "properties": {
@@ -327,6 +438,41 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "IdentityLevel": {
+        "description": "How sure we are of who a contact is (ADR-0008, section 4). Ordered weakest first.",
+        "enum": [
+          "ANONYMOUS",
+          "DECLARED",
+          "VERIFIED"
+        ],
+        "title": "IdentityLevel",
+        "type": "string"
+      },
+      "IdentityPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_anonymous": {
+            "default": true,
+            "title": "Allow Anonymous",
+            "type": "boolean"
+          },
+          "tool_requirements": {
+            "description": "Minimum identity level a contact needs before each tool runs",
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$": {
+                "$ref": "#/components/schemas/IdentityLevel"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 80
+            },
+            "title": "Tool Requirements",
+            "type": "object"
+          }
+        },
+        "title": "IdentityPolicy",
+        "type": "object"
+      },
       "Launcher": {
         "additionalProperties": false,
         "properties": {
@@ -467,6 +613,39 @@
           "user"
         ],
         "title": "LoginResponse",
+        "type": "object"
+      },
+      "ModelSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "max_output_tokens": {
+            "default": 1024,
+            "maximum": 8192.0,
+            "minimum": 64.0,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the platform default model",
+            "title": "Name"
+          },
+          "temperature": {
+            "default": 0.3,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "title": "ModelSettings",
         "type": "object"
       },
       "Offset": {
@@ -617,6 +796,42 @@
           "name"
         ],
         "title": "PresetIcon",
+        "type": "object"
+      },
+      "PromptSections": {
+        "additionalProperties": false,
+        "description": "The fixed parts of a chatbot's prompt. The platform decides which sections exist, their\norder and their titles; the tenant only writes the text of each one.",
+        "properties": {
+          "business": {
+            "default": "",
+            "description": "What the business does and what the bot must know",
+            "maxLength": 3000,
+            "title": "Business",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "description": "Who the bot is and what it is for",
+            "maxLength": 1000,
+            "title": "Role",
+            "type": "string"
+          },
+          "rules": {
+            "default": "",
+            "description": "What it must and must not do",
+            "maxLength": 2000,
+            "title": "Rules",
+            "type": "string"
+          },
+          "tone": {
+            "default": "",
+            "description": "How it speaks",
+            "maxLength": 500,
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "title": "PromptSections",
         "type": "object"
       },
       "ReadinessResponse": {
@@ -1288,6 +1503,69 @@
         ],
         "title": "VerifyEmailRequest",
         "type": "object"
+      },
+      "VersionInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ChatbotConfig"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VersionState"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_number",
+          "state",
+          "config",
+          "created_by_user_id",
+          "created_at",
+          "published_at"
+        ],
+        "title": "VersionInfo",
+        "type": "object"
+      },
+      "VersionState": {
+        "enum": [
+          "DRAFT",
+          "PUBLISHED",
+          "RETIRED"
+        ],
+        "title": "VersionState",
+        "type": "string"
       },
       "WebChannelInfo": {
         "additionalProperties": false,
@@ -2152,6 +2430,200 @@
         ]
       }
     },
+    "/workspaces/{workspace_id}/chatbots": {
+      "get": {
+        "operationId": "chatbots-list_chatbots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatbotInfo"
+                  },
+                  "title": "Response Chatbots-List Chatbots",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Chatbots",
+        "tags": [
+          "chatbots"
+        ]
+      },
+      "post": {
+        "operationId": "chatbots-create_chatbot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatbotInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Chatbot",
+        "tags": [
+          "chatbots"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}": {
+      "get": {
+        "operationId": "chatbots-get_chatbot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatbotInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Chatbot",
+        "tags": [
+          "chatbots"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/draft": {
+      "put": {
+        "operationId": "chatbots-save_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatbotInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Draft",
+        "tags": [
+          "chatbots"
+        ]
+      }
+    },
     "/workspaces/{workspace_id}/chatbots/{chatbot_id}/knowledge/analyze": {
       "post": {
         "operationId": "knowledge-analyze_page",
@@ -2628,6 +3100,178 @@
         "summary": "Discard Draft",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/publish": {
+      "post": {
+        "operationId": "chatbots-publish_chatbot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatbotInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Chatbot",
+        "tags": [
+          "chatbots"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/versions": {
+      "get": {
+        "operationId": "chatbots-list_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VersionInfo"
+                  },
+                  "title": "Response Chatbots-List Versions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Versions",
+        "tags": [
+          "chatbots"
+        ]
+      }
+    },
+    "/workspaces/{workspace_id}/chatbots/{chatbot_id}/versions/{version_number}/restore": {
+      "post": {
+        "operationId": "chatbots-restore_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chatbot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Chatbot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_number",
+            "required": true,
+            "schema": {
+              "title": "Version Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatbotInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Version",
+        "tags": [
+          "chatbots"
         ]
       }
     },

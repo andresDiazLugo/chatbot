@@ -75,6 +75,20 @@ uv run python -m app.cli chat --workspace-id <id> --chatbot-id <id>
 
 Each reply shows its route (`DETERMINISTIC` for greetings and commands, `GRAPH` for the agent), model, tokens and cost, and is recorded in `executions` like a channel message. For WhatsApp, see [WhatsApp webhook](#whatsapp-webhook) below. Run `setup` again to confirm what is configured.
 
+### 4a. Manage the chatbot from the dashboard
+
+Everything the CLI does to a chatbot (create it, edit its draft, look at its versions, restore one and publish) is also an HTTP API, under `/workspaces/{id}/chatbots` (OWNER and ADMIN write, other active members read):
+
+| Route | Does |
+|---|---|
+| `GET /` and `POST /` | list the workspace's chatbots; create one with its first draft |
+| `GET /{id}` and `GET /{id}/versions` | the chatbot's state; its kept versions, newest first |
+| `PUT /{id}/draft` | replace the draft with a configuration |
+| `POST /{id}/versions/{n}/restore` | copy a version into a new draft |
+| `POST /{id}/publish` | publish the draft |
+
+A configuration has a prompt made of fixed sections (`role`, `tone`, `business`, `rules`), optional free-form `instructions`, the model, the enabled tools and the identity policy. The exact shapes are in [`contracts/openapi.json`](../contracts/openapi.json).
+
 ### 4b. Optional: the web chat widget
 
 The widget is a script that any site embeds with one tag ([design](../docs/superpowers/specs/2026-12-16-web-chat-widget-design.md), [ADR-0011](../docs/decisions/0011-web-chat-widget.md)). To try it locally:

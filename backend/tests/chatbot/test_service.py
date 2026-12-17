@@ -11,6 +11,7 @@ from app.chatbot.contract import (
     CreateChatbot,
     NoDraftToPublishError,
 )
+from app.chatbot.repository import ChatbotRepository
 from app.modules.plans.contract import PlanLimitExceededError
 from tests.factories import create_workspace
 
@@ -162,3 +163,33 @@ async def test_unknown_tools_are_rejected_when_saving(
     )
     with pytest.raises(contract.UnknownToolsError):
         await contract.save_draft(db_session, workspace_id, chatbot.id, unknown)
+
+
+async def test_list_chatbots_has_this_workspaces_not_archived_chatbots(
+    db_session: AsyncSession,
+) -> None:
+    mine = (await create_workspace(db_session, "list-mine")).workspace.id
+    other = (await create_workspace(db_session, "list-other")).workspace.id
+    first = await contract.create_chatbot(
+        db_session, mine, CreateChatbot(name="First", config=ChatbotConfig(instructions="x")), None
+    )
+    second = await contract.create_chatbot(
+        db_session, mine, CreateChatbot(name="Second", config=ChatbotConfig(instructions="x")), None
+    )
+    gone = await contract.create_chatbot(
+        db_session, mine, CreateChatbot(name="Gone", config=ChatbotConfig(instructions="x")), None
+    )
+    await contract.create_chatbot(
+        db_session,
+        other,
+        CreateChatbot(name="Theirs", config=ChatbotConfig(instructions="x")),
+        None,
+    )
+    chatbot = await ChatbotRepository(db_session).get(mine, gone.id)
+    assert chatbot is not None
+    chatbot.status = ChatbotStatus.ARCHIVED
+    await db_session.flush()
+
+    listed = await contract.list_chatbots(db_session, mine)
+
+    assert {c.id for c in listed} == {first.id, second.id}  # not the archived, not theirs

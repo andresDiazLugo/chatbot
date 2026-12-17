@@ -28,6 +28,15 @@ class ChatbotRepository(BaseRepository[Chatbot]):
         )
         return count or 0
 
+    async def list_not_archived(self, workspace_id: UUID) -> list[Chatbot]:
+        """The workspace's chatbots that are not archived, newest first."""
+        result = await self.session.scalars(
+            select(Chatbot)
+            .where(Chatbot.workspace_id == workspace_id, Chatbot.status != ChatbotStatus.ARCHIVED)
+            .order_by(Chatbot.created_at.desc(), Chatbot.id)
+        )
+        return list(result)
+
 
 class ChatbotVersionRepository(BaseRepository[ChatbotVersion]):
     model = ChatbotVersion

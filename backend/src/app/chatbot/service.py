@@ -193,6 +193,12 @@ async def get_chatbot(
     return await _to_info(ChatbotVersionRepository(session), chatbot)
 
 
+async def list_chatbots(session: AsyncSession, workspace_id: UUID) -> list[ChatbotInfo]:
+    versions = ChatbotVersionRepository(session)
+    chatbots = await ChatbotRepository(session).list_not_archived(workspace_id)
+    return [await _to_info(versions, chatbot) for chatbot in chatbots]
+
+
 async def get_published_config(
     session: AsyncSession, workspace_id: UUID, chatbot_id: UUID
 ) -> ChatbotConfig | None:

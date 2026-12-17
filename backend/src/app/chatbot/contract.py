@@ -247,6 +247,13 @@ async def get_chatbot(
     return await service.get_chatbot(session, workspace_id, chatbot_id)
 
 
+async def list_chatbots(session: AsyncSession, workspace_id: UUID) -> list[ChatbotInfo]:
+    """The workspace's chatbots that are not archived, newest first."""
+    from app.chatbot import service
+
+    return await service.list_chatbots(session, workspace_id)
+
+
 async def get_published_config(
     session: AsyncSession, workspace_id: UUID, chatbot_id: UUID
 ) -> ChatbotConfig | None:
