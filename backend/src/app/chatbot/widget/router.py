@@ -20,7 +20,6 @@ from app.chatbot import contract as chatbots
 from app.chatbot import intake
 from app.chatbot.contract import ChannelType, ResolvedWebChannel
 from app.chatbot.intake import InboundMessage
-from app.chatbot.request_body import json_body
 from app.chatbot.responder import PlaceholderResponder, Reply, ReplyContext, Responder
 from app.chatbot.router import DeterministicResponder
 from app.chatbot.widget.http import (
@@ -41,6 +40,7 @@ from app.modules.identity.contract import is_storable_text
 from app.shared.database import get_session
 from app.shared.http import client_ip
 from app.shared.ratelimit import hit
+from app.shared.request_body import json_body
 
 router = APIRouter(prefix=PREFIX, tags=["widget"])
 

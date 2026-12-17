@@ -6,10 +6,11 @@ itself uses the types defined here (a top-level import would be circular).
 """
 
 from enum import StrEnum
+from typing import Self
 from uuid import UUID
 from zoneinfo import available_timezones
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.contracts import Contract
@@ -45,6 +46,14 @@ class WorkspaceNotFoundError(AppError):
     code = "workspace_not_found"
 
 
+class ForbiddenError(AppError):
+    code = "forbidden"
+
+
+class MemberNotFoundError(AppError):
+    code = "member_not_found"
+
+
 class CreateWorkspace(Contract):
     name: str = Field(min_length=1, max_length=120)
     slug: str = Field(pattern=r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
@@ -64,6 +73,44 @@ class CreateWorkspace(Contract):
         return value
 
 
+class CreateWorkspaceRequest(Contract):
+    """What a signed-in user chooses when creating a workspace; they become its owner."""
+
+    name: str = Field(min_length=1, max_length=120)
+    slug: str = Field(pattern=r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
+    timezone: str
+    locale: str = Field(min_length=2, max_length=16)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+
+    @field_validator("timezone")
+    @classmethod
+    def timezone_must_exist(cls, value: str) -> str:
+        if value not in available_timezones():
+            raise ValueError("Unknown timezone")
+        return value
+
+
+class UpdateWorkspace(Contract):
+    """What can change in a workspace; the slug, currency and plan stay fixed."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    timezone: str | None = None
+    locale: str | None = Field(default=None, min_length=2, max_length=16)
+
+    @field_validator("timezone")
+    @classmethod
+    def timezone_must_exist(cls, value: str | None) -> str | None:
+        if value is not None and value not in available_timezones():
+            raise ValueError("Unknown timezone")
+        return value
+
+    @model_validator(mode="after")
+    def something_changes(self) -> Self:
+        if self.name is None and self.timezone is None and self.locale is None:
+            raise ValueError("Nothing to change")
+        return self
+
+
 class WorkspaceInfo(Contract):
     id: UUID
     name: str
@@ -80,6 +127,25 @@ class MembershipInfo(Contract):
     user_id: UUID
     role: WorkspaceRole
     status: MemberStatus
+
+
+class WorkspaceSummary(Contract):
+    """A workspace the user belongs to, with their role in it."""
+
+    workspace: WorkspaceInfo
+    role: WorkspaceRole
+
+
+class MemberInfo(Contract):
+    user_id: UUID
+    display_name: str
+    email: str | None
+    role: WorkspaceRole
+    status: MemberStatus
+
+
+class ChangeRole(Contract):
+    role: WorkspaceRole
 
 
 class CreatedWorkspace(Contract):
@@ -120,3 +186,56 @@ async def list_enabled_microapps(session: AsyncSession, workspace_id: UUID) -> f
     from app.modules.workspaces import service
 
     return await service.list_enabled_microapps(session, workspace_id)
+
+
+async def create_workspace_for(
+    session: AsyncSession, user_id: UUID, data: CreateWorkspaceRequest
+) -> WorkspaceInfo:
+    """Create a workspace owned by an existing user. Raises ``SlugAlreadyTakenError``."""
+    from app.modules.workspaces import service
+
+    return await service.create_workspace_for(session, user_id, data)
+
+
+async def list_my_workspaces(session: AsyncSession, user_id: UUID) -> list[WorkspaceSummary]:
+    from app.modules.workspaces import service
+
+    return await service.list_my_workspaces(session, user_id)
+
+
+async def update_workspace(
+    session: AsyncSession, workspace_id: UUID, data: UpdateWorkspace
+) -> WorkspaceInfo:
+    from app.modules.workspaces import service
+
+    return await service.update_workspace(session, workspace_id, data)
+
+
+async def list_members(session: AsyncSession, workspace_id: UUID) -> list[MemberInfo]:
+    """The workspace's members that were not removed, with their name and email."""
+    from app.modules.workspaces import service
+
+    return await service.list_members(session, workspace_id)
+
+
+async def change_role(
+    session: AsyncSession,
+    workspace_id: UUID,
+    actor: MembershipInfo,
+    user_id: UUID,
+    role: WorkspaceRole,
+) -> MemberInfo:
+    """Raises ``MemberNotFoundError`` or ``ForbiddenError`` (see ``policy``)."""
+    from app.modules.workspaces import service
+
+    return await service.change_role(session, workspace_id, actor, user_id, role)
+
+
+async def remove_member(
+    session: AsyncSession, workspace_id: UUID, actor: MembershipInfo, user_id: UUID
+) -> None:
+    """Remove a member, or let ``actor`` leave. Raises ``MemberNotFoundError`` or
+    ``ForbiddenError``."""
+    from app.modules.workspaces import service
+
+    await service.remove_member(session, workspace_id, actor, user_id)

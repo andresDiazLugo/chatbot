@@ -24,13 +24,13 @@ from app.chatbot.contract import (
     WebChannelInfo,
 )
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
-from app.chatbot.request_body import BodyTooLargeError, json_body, read_json
 from app.chatbot.widget.pages import MAX_RULES_PER_CHANNEL, PageRule
 from app.modules.identity.contract import CurrentUser
 from app.modules.plans.contract import PlanLimitExceededError
 from app.shared.contracts import Contract
 from app.shared.database import get_session
 from app.shared.errors import AppError
+from app.shared.request_body import BodyTooLargeError, json_body, read_json
 
 MAX_BODY_BYTES = 1_048_576  # 50 rules with 4000 characters of context each fit well inside
 

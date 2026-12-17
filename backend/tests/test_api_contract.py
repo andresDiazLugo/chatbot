@@ -125,6 +125,9 @@ BODIES = {
     "web-channels-create_web_channel": "AddWebChannel",
     "web-channels-update_web_channel": "UpdateWebChannel",
     "web-channels-replace_page_rules": "PageRulesBody",
+    "workspaces-create_workspace": "CreateWorkspaceRequest",
+    "workspaces-update_workspace": "UpdateWorkspace",
+    "members-change_role": "ChangeRole",
     "widget-create_visitor": "VisitorRequest",
     "widget-send_message": "MessageRequest",
 }

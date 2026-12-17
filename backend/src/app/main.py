@@ -18,7 +18,6 @@ from app.chatbot.admin_router import install_error_handlers as install_chatbot_a
 from app.chatbot.admin_router import router as chatbot_admin_router
 from app.chatbot.knowledge.router import install_error_handlers as install_knowledge_errors
 from app.chatbot.knowledge.router import router as knowledge_router
-from app.chatbot.request_body import add_body_schemas
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
 from app.chatbot.widget.admin_router import install_error_handlers as install_admin_errors
@@ -30,9 +29,12 @@ from app.config import get_settings
 from app.modules.identity.http import install_error_handlers as install_identity_errors
 from app.modules.identity.router import router as identity_router
 from app.modules.system.router import router as system_router
+from app.modules.workspaces.router import install_error_handlers as install_workspaces_errors
+from app.modules.workspaces.router import router as workspaces_router
 from app.shared.http_errors import validation_error_handler
 from app.shared.logging import RequestIdMiddleware, configure_logging
 from app.shared.openapi import operation_id
+from app.shared.request_body import add_body_schemas
 
 
 def create_app() -> FastAPI:
@@ -76,6 +78,7 @@ def create_app() -> FastAPI:
     install_admin_errors(app)
     install_knowledge_errors(app)
     install_chatbot_admin_errors(app)
+    install_workspaces_errors(app)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     # Platform modules
@@ -87,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(widget_router)
     app.include_router(widget_admin_router)
     app.include_router(chatbot_admin_router)
+    app.include_router(workspaces_router)
     app.include_router(knowledge_router)
 
     # Micro-apps

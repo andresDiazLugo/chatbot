@@ -37,13 +37,13 @@ from app.chatbot.knowledge.contract import (
 )
 from app.chatbot.knowledge.fetcher import MAX_URL_CHARS, FetchError, fetch_page
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
-from app.chatbot.request_body import BodyTooLargeError, json_body, read_json, validation_failure
 from app.config import get_settings
 from app.modules.identity.contract import CurrentUser
 from app.modules.workspaces import contract as workspaces
 from app.shared.contracts import Contract
 from app.shared.database import get_session, get_session_factory
 from app.shared.errors import AppError
+from app.shared.request_body import BodyTooLargeError, json_body, read_json, validation_failure
 
 MAX_ANALYZE_BODY_BYTES = 4 * 1024
 MAX_EDIT_BODY_BYTES = 64 * 1024

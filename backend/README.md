@@ -89,6 +89,17 @@ Everything the CLI does to a chatbot (create it, edit its draft, look at its ver
 
 A configuration has a prompt made of fixed sections (`role`, `tone`, `business`, `rules`), optional free-form `instructions`, the model, the enabled tools and the identity policy. The exact shapes are in [`contracts/openapi.json`](../contracts/openapi.json).
 
+### 4a-bis. Workspaces and members
+
+A signed-in user manages workspaces and their team over HTTP (routes in `/docs`):
+
+- `POST /workspaces` creates one (the caller becomes its owner, plan `free`); `GET /workspaces` lists mine with my role; `GET`/`PATCH /workspaces/{id}` read and rename it (name, timezone, locale).
+- `GET /workspaces/{id}/members` lists the team; `PATCH`/`DELETE /workspaces/{id}/members/{user_id}` change a role or remove a member. Removing yourself leaves the workspace.
+- Every active member reads. Owners and admins write. The owner never changes or leaves; an admin manages only advisors, testers and viewers. These rules live in `modules/workspaces/policy.py`.
+- Someone who is not an active member gets `404 workspace_not_found`; a member without the right gets `403 forbidden`.
+
+Invitations by email and micro-app switches come next (see `docs/superpowers/plans/2026-12-17-workspaces-members-api.md`).
+
 ### 4b. Optional: the web chat widget
 
 The widget is a script that any site embeds with one tag ([design](../docs/superpowers/specs/2026-12-16-web-chat-widget-design.md), [ADR-0011](../docs/decisions/0011-web-chat-widget.md)). To try it locally:

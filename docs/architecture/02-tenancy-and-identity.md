@@ -188,6 +188,10 @@ It should support:
 
 A user can be `ADMIN` in one workspace and `VIEWER` in another.
 
+### Member management in the API
+
+The rules are one pure policy (`modules/workspaces/policy.py`), decided once and used by every route. The owner is immutable (ownership does not move), so a workspace always has one. The owner manages everyone and may grant `ADMIN`; an `ADMIN` manages and grants only `ADVISOR`, `TESTER` and `VIEWER`; nobody changes their own role; any member except the owner may leave. Details: `docs/superpowers/specs/2026-12-17-workspaces-members-api-design.md`.
+
 ### Billable seats
 
 Do not assume every workspace member consumes a paid seat.

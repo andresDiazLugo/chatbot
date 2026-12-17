@@ -25,11 +25,11 @@ from app.chatbot.contract import (
     VersionInfo,
 )
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
-from app.chatbot.request_body import BodyTooLargeError, json_body, read_json
 from app.modules.identity.contract import CurrentUser
 from app.modules.plans.contract import PlanLimitExceededError
 from app.shared.database import get_session
 from app.shared.errors import AppError
+from app.shared.request_body import BodyTooLargeError, json_body, read_json
 
 MAX_BODY_BYTES = 65_536  # a configuration is at most about 25 KB of text
 

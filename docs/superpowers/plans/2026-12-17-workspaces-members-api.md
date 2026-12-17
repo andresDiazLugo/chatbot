@@ -14,7 +14,7 @@
 
 - Authorization is decided in one place: `workspaces/policy.py`. Routers call it before reading the body; non-members get `404 workspace_not_found`, members without the right get `403 forbidden`.
 - Every query is scoped by `workspace_id`; a guessed id from another workspace is a 404.
-- Bodies: `read_json(request, Model, MAX)` and `openapi_extra=json_body(Model)` (see `chatbot/request_body.py`); every write calls `await session.commit()` after the service call (the session dependency does not commit); errors keep their `code` and are registered with an `install_error_handlers`.
+- Bodies: `read_json(request, Model, MAX)` and `openapi_extra=json_body(Model)` (see `shared/request_body.py`); every write calls `await session.commit()` after the service call (the session dependency does not commit); errors keep their `code` and are registered with an `install_error_handlers`.
 - Run `make contracts` and commit `contracts/` in each PR; `tests/test_api_contract.py` lists operations without a body in `WITHOUT_BODY`.
 - The workspaces module reads user names and emails only through the identity contract (add a contract function, never join `users`).
 - Never use real credentials; email goes through the `Mailer` protocol (a fake in tests).

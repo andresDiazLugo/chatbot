@@ -5,6 +5,7 @@ The functions delegate to ``service``. It is imported inside each function becau
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -99,6 +100,13 @@ async def create_user(session: AsyncSession, data: CreateUser) -> UserInfo:
     from app.modules.identity import service
 
     return await service.create_user(session, data)
+
+
+async def list_users(session: AsyncSession, user_ids: Collection[UUID]) -> list[UserInfo]:
+    """The users with these ids (unknown ids are skipped), for modules that show people."""
+    from app.modules.identity import service
+
+    return await service.list_users(session, user_ids)
 
 
 async def get_user(session: AsyncSession, user_id: UUID) -> UserInfo | None:

@@ -1,7 +1,9 @@
 """Identity business logic."""
 
+from collections.abc import Collection
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity.contract import CreateUser, UserInfo, UserStatus, normalize_email
@@ -25,6 +27,13 @@ async def create_user(session: AsyncSession, data: CreateUser) -> UserInfo:
     session.add(user)
     await session.flush()
     return _to_info(user)
+
+
+async def list_users(session: AsyncSession, user_ids: Collection[UUID]) -> list[UserInfo]:
+    if not user_ids:
+        return []
+    users = await session.scalars(select(User).where(User.id.in_(user_ids)))
+    return [_to_info(user) for user in users]
 
 
 async def get_user(session: AsyncSession, user_id: UUID) -> UserInfo | None:
