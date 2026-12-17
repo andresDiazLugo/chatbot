@@ -105,7 +105,10 @@ Invitations, by email:
 - `POST /invitations/accept` with `{"token": ...}`, signed in with the **verified email the invitation was sent to**, creates the membership with the invited role (a removed member is reactivated). An unknown, used, revoked, expired or wrong-email token is always the same `404 invitation_not_found`.
 - An address that is already a member is a `409 member_already_exists`, one with an open invitation a `409 invitation_already_exists`, and a workspace holds at most 50 open invitations (`422 too_many_invitations`).
 
-Micro-app switches come next (see `docs/superpowers/plans/2026-12-17-workspaces-members-api.md`).
+Micro-apps, per workspace:
+
+- `GET /workspaces/{id}/microapps` lists every registered micro-app (`key`, `name`, `description`) with whether the workspace has it enabled; every active member reads.
+- `PUT /workspaces/{id}/microapps/{key}` with `{"enabled": true|false}` switches one (owner or admin). An unknown key is `404 microapp_not_found`. Switching off removes its tools from the workspace's chatbots; its settings are kept. These routes live in `chatbot/microapps_router.py` because only the chatbot reads the manifests.
 
 ### 4b. Optional: the web chat widget
 

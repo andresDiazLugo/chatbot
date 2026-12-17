@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,10 +45,14 @@ def mailer() -> FakeMailer:
 
 
 @pytest.fixture
+def app() -> FastAPI:
+    return create_app()
+
+
+@pytest.fixture
 async def client(
-    db_session: AsyncSession, actor: Actor, mailer: FakeMailer
+    app: FastAPI, db_session: AsyncSession, actor: Actor, mailer: FakeMailer
 ) -> AsyncIterator[AsyncClient]:
-    app = create_app()
     real_commit = db_session.commit
 
     async def counting() -> None:

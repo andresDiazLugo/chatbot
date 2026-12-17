@@ -253,17 +253,23 @@ async def get_membership(
 
 
 async def enable_microapp(session: AsyncSession, workspace_id: UUID, microapp_key: str) -> None:
+    await set_microapp_enabled(session, workspace_id, microapp_key, enabled=True)
+
+
+async def set_microapp_enabled(
+    session: AsyncSession, workspace_id: UUID, microapp_key: str, *, enabled: bool
+) -> None:
     statement = insert(WorkspaceMicroapp).values(
         workspace_id=workspace_id,
         microapp_key=microapp_key,
-        enabled=True,
+        enabled=enabled,
         settings={},
         enabled_at=datetime.now(UTC),
     )
     await session.execute(
         statement.on_conflict_do_update(
             index_elements=[WorkspaceMicroapp.workspace_id, WorkspaceMicroapp.microapp_key],
-            set_={"enabled": True, "enabled_at": statement.excluded.enabled_at},
+            set_={"enabled": enabled, "enabled_at": statement.excluded.enabled_at},
         )
     )
 

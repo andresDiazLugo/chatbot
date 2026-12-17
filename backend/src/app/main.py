@@ -18,6 +18,8 @@ from app.chatbot.admin_router import install_error_handlers as install_chatbot_a
 from app.chatbot.admin_router import router as chatbot_admin_router
 from app.chatbot.knowledge.router import install_error_handlers as install_knowledge_errors
 from app.chatbot.knowledge.router import router as knowledge_router
+from app.chatbot.microapps_router import install_error_handlers as install_microapps_errors
+from app.chatbot.microapps_router import router as microapps_router
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
 from app.chatbot.widget.admin_router import install_error_handlers as install_admin_errors
@@ -79,6 +81,7 @@ def create_app() -> FastAPI:
     install_knowledge_errors(app)
     install_chatbot_admin_errors(app)
     install_workspaces_errors(app)
+    install_microapps_errors(app)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     # Platform modules
@@ -91,6 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(widget_admin_router)
     app.include_router(chatbot_admin_router)
     app.include_router(workspaces_router)
+    app.include_router(microapps_router)
     app.include_router(knowledge_router)
 
     # Micro-apps

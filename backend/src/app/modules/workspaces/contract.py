@@ -237,6 +237,16 @@ async def enable_microapp(session: AsyncSession, workspace_id: UUID, microapp_ke
     await service.enable_microapp(session, workspace_id, microapp_key)
 
 
+async def set_microapp_enabled(
+    session: AsyncSession, workspace_id: UUID, microapp_key: str, *, enabled: bool
+) -> None:
+    """Turn a micro-app on or off for the workspace (idempotent, settings are kept).
+    Callers validate the key."""
+    from app.modules.workspaces import service
+
+    await service.set_microapp_enabled(session, workspace_id, microapp_key, enabled=enabled)
+
+
 async def list_enabled_microapps(session: AsyncSession, workspace_id: UUID) -> frozenset[str]:
     from app.modules.workspaces import service
 

@@ -70,7 +70,7 @@
 - Modify: `backend/src/app/modules/workspaces/{contract.py,service.py,router.py}`, `backend/tests/modules/workspaces/test_api.py`, `contracts/`, docs
 
 **Interfaces:**
-- Consumes: `registry.get_registry().manifests()` for the keys and names (through a small provider the router receives, so the workspaces module never imports the chatbot or micro-apps), `enable_microapp`, `list_enabled_microapps`.
+- Consumes: `registry.get_registry().manifests()` for the keys and names; the routes live in `chatbot/microapps_router.py` (not in the workspaces module, which cannot import the chatbot), `enable_microapp`, `list_enabled_microapps`.
 - Produces: `set_microapp_enabled(session, workspace_id, key, enabled: bool) -> None`; routes `GET /workspaces/{id}/microapps` (`key`, `name`, `enabled`) and `PUT /workspaces/{id}/microapps/{key}` body `{enabled: bool}`; unknown key `404 microapp_not_found`.
 
 - [ ] **Step 1: Failing tests:** every member lists, only OWNER and ADMIN set; unknown key 404; enabling twice is idempotent; disabling hides its tools from `available_tools` for that workspace; cross-workspace isolation; commit counts.
