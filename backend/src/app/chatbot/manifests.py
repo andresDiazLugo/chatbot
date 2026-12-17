@@ -21,10 +21,12 @@ _KEY = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 
 @dataclass(frozen=True)
 class ToolContext:
-    """What a tool handler receives besides its input. Always scoped to one workspace."""
+    """What a tool handler receives besides its input. Always scoped to one workspace and to
+    the chatbot that is replying."""
 
     session: AsyncSession
     workspace_id: UUID
+    chatbot_id: UUID  # the chatbot that is replying
     conversation_id: UUID
     contact_id: UUID
     execution_id: UUID

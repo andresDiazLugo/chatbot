@@ -2,6 +2,7 @@ import pytest
 
 from app.chatbot.config import ChatbotConfig, IdentityPolicy
 from app.chatbot.contract import ChannelType
+from app.chatbot.knowledge.tool import KNOWLEDGE_MANIFEST
 from app.chatbot.registry import ManifestRegistry, ToolDenial, ToolNotAllowedError
 from app.modules.contacts.contract import IdentityLevel
 from tests.fakes.microapp import manifest, tool
@@ -125,3 +126,140 @@ def test_allowed_call_returns_the_tool() -> None:
     )
 
     assert spec.full_name == "echo.secret"
+
+
+WITH_KNOWLEDGE = ManifestRegistry(
+    [manifest("echo", tool("say"), tool("secret", level=IdentityLevel.VERIFIED))],
+    platform=KNOWLEDGE_MANIFEST,
+)
+SEARCH = "knowledge.search"
+
+
+def offered(registry: ManifestRegistry, *tools: str, knowledge: bool) -> list[str]:
+    return [
+        t.full_name
+        for t in registry.available_tools(
+            config(*tools),
+            enabled_microapps=frozenset({"echo"}),
+            channel=ChannelType.WEB_WIDGET,
+            identity_level=IdentityLevel.ANONYMOUS,
+            knowledge_enabled=knowledge,
+        )
+    ]
+
+
+def test_the_search_tool_is_offered_only_when_the_chatbot_has_knowledge() -> None:
+    assert offered(WITH_KNOWLEDGE, "echo.say", knowledge=True) == ["echo.say", SEARCH]
+    assert offered(WITH_KNOWLEDGE, "echo.say", knowledge=False) == ["echo.say"]
+
+
+def test_the_search_tool_needs_neither_enabled_tools_nor_a_microapp() -> None:
+    assert offered(WITH_KNOWLEDGE, knowledge=True) == [SEARCH]
+    available = WITH_KNOWLEDGE.available_tools(
+        config(),
+        enabled_microapps=frozenset(),
+        channel=ChannelType.WHATSAPP,
+        identity_level=IdentityLevel.ANONYMOUS,
+        knowledge_enabled=True,
+    )
+    assert [t.full_name for t in available] == [SEARCH]
+
+
+def test_without_the_flag_the_search_tool_is_refused_even_if_the_model_asks() -> None:
+    with pytest.raises(ToolNotAllowedError) as error:
+        WITH_KNOWLEDGE.authorize(
+            SEARCH,
+            config("echo.say"),
+            enabled_microapps=frozenset({"echo"}),
+            channel=ChannelType.WEB_WIDGET,
+            identity_level=IdentityLevel.VERIFIED,
+            knowledge_enabled=False,
+        )
+
+    assert error.value.reason is ToolDenial.NOT_ENABLED
+
+
+def test_with_the_flag_the_search_tool_is_allowed_on_every_channel() -> None:
+    for channel in ChannelType:
+        spec = WITH_KNOWLEDGE.authorize(
+            SEARCH,
+            config(),
+            enabled_microapps=frozenset(),
+            channel=channel,
+            identity_level=IdentityLevel.ANONYMOUS,
+            knowledge_enabled=True,
+        )
+        assert spec.full_name == SEARCH
+
+
+def test_naming_the_search_tool_in_enabled_tools_neither_hides_nor_duplicates_it() -> None:
+    assert offered(WITH_KNOWLEDGE, SEARCH, "echo.say", knowledge=False) == ["echo.say"]
+    assert offered(WITH_KNOWLEDGE, SEARCH, "echo.say", knowledge=True) == ["echo.say", SEARCH]
+
+
+def test_the_search_tool_cannot_be_enabled_by_a_chatbot_configuration() -> None:
+    assert WITH_KNOWLEDGE.unknown_tools((SEARCH, "echo.say")) == [SEARCH]
+
+
+def test_the_search_tool_is_found_by_name_but_is_not_a_microapp() -> None:
+    found = WITH_KNOWLEDGE.tool(SEARCH)
+
+    assert found is not None
+    assert found.name == "search"
+    assert [m.key for m in WITH_KNOWLEDGE.manifests()] == ["echo"]
+    assert WITH_KNOWLEDGE.manifest("knowledge") is None
+
+
+def test_a_microapp_cannot_take_the_platform_key() -> None:
+    with pytest.raises(ValueError, match="knowledge"):
+        ManifestRegistry([manifest("knowledge")], platform=KNOWLEDGE_MANIFEST)
+
+
+def test_the_flag_never_relaxes_the_rules_of_microapp_tools() -> None:
+    cases = [
+        ("echo.say", ("notes.add",), {"echo"}, IdentityLevel.VERIFIED, ToolDenial.NOT_ENABLED),
+        ("echo.say", ("echo.say",), {"notes"}, IdentityLevel.VERIFIED, ToolDenial.MICROAPP_OFF),
+        ("echo.secret", ("echo.secret",), {"echo"}, IdentityLevel.DECLARED, ToolDenial.IDENTITY),
+        ("billing.charge", ("echo.say",), {"echo"}, IdentityLevel.VERIFIED, ToolDenial.UNKNOWN),
+    ]
+    for name, enabled, microapps, level, reason in cases:
+        with pytest.raises(ToolNotAllowedError) as error:
+            WITH_KNOWLEDGE.authorize(
+                name,
+                config(*enabled),
+                enabled_microapps=frozenset(microapps),
+                channel=ChannelType.WHATSAPP,
+                identity_level=level,
+                knowledge_enabled=True,
+            )
+        assert error.value.reason is reason, name
+
+
+def test_platform_tools_obey_the_channel_and_identity_rules_of_their_spec() -> None:
+    strict = ManifestRegistry(
+        [],
+        platform=manifest(
+            "knowledge",
+            tool(
+                "search", channels=frozenset({ChannelType.WEB_WIDGET}), level=IdentityLevel.VERIFIED
+            ),
+        ),
+    )
+
+    def attempt(channel: ChannelType, level: IdentityLevel) -> ToolDenial | None:
+        try:
+            strict.authorize(
+                SEARCH,
+                config(),
+                enabled_microapps=frozenset(),
+                channel=channel,
+                identity_level=level,
+                knowledge_enabled=True,
+            )
+        except ToolNotAllowedError as error:
+            return error.reason
+        return None
+
+    assert attempt(ChannelType.WHATSAPP, IdentityLevel.VERIFIED) is ToolDenial.CHANNEL
+    assert attempt(ChannelType.WEB_WIDGET, IdentityLevel.DECLARED) is ToolDenial.IDENTITY
+    assert attempt(ChannelType.WEB_WIDGET, IdentityLevel.VERIFIED) is None

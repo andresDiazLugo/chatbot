@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.chatbot import contract as chatbots
 from app.chatbot import registry
 from app.chatbot.config import ChatbotConfig
+from app.chatbot.knowledge import search as knowledge_search
 from app.chatbot.llm import (
     ChatModel,
     ModelError,
@@ -58,6 +59,7 @@ class _Run:
     model_name: str
     tools: list[ToolSpec]
     enabled_microapps: frozenset[str]
+    knowledge_enabled: bool  # the chatbot has approved page knowledge
     steps: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -105,6 +107,9 @@ class SupervisorResponder:
         if config is None:
             raise chatbots.ChatbotNotFoundError(f"No published version: {context.chatbot_id}")
         enabled_microapps = await workspaces.list_enabled_microapps(session, context.workspace_id)
+        knowledge_enabled = await knowledge_search.has_active_knowledge(
+            session, context.workspace_id, context.chatbot_id
+        )
         run = _Run(
             session=session,
             context=context,
@@ -115,8 +120,10 @@ class SupervisorResponder:
                 enabled_microapps=enabled_microapps,
                 channel=context.channel,
                 identity_level=context.identity_level,
+                knowledge_enabled=knowledge_enabled,
             ),
             enabled_microapps=enabled_microapps,
+            knowledge_enabled=knowledge_enabled,
         )
 
         graph = self._build_graph(run)
@@ -240,6 +247,7 @@ class SupervisorResponder:
                 enabled_microapps=run.enabled_microapps,
                 channel=run.context.channel,
                 identity_level=run.context.identity_level,
+                knowledge_enabled=run.knowledge_enabled,
             )
         except registry.ToolNotAllowedError:
             return await deny("tool_not_allowed")
@@ -254,6 +262,7 @@ class SupervisorResponder:
         tool_context = ToolContext(
             session=run.session,
             workspace_id=run.context.workspace_id,
+            chatbot_id=run.context.chatbot_id,
             conversation_id=run.context.conversation_id,
             contact_id=run.context.contact_id,
             execution_id=run.context.execution_id,

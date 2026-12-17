@@ -27,6 +27,6 @@ Tenants should not retype their website into the chatbot. A model can read a pag
 
 ## Consequences
 
-- The tool registry gains a built-in tool that is offered when a chatbot has approved knowledge, without being listed in `enabled_tools`.
+- The tool registry gains a built-in tool that is offered when a chatbot has approved knowledge, without being listed in `enabled_tools`. The code decides this once per reply and checks it again when the model calls the tool; no chatbot configuration can add or remove the tool (`unknown_tools` still rejects `knowledge.search` there), and what it returns is data in a JSON string that cannot change the tools or their permissions.
 - The `context_source` value `ANALYZED` planned for page rules is not used; manual page context stays as it is.
 - The hand-written FAQ ("business knowledge" in the product definition) can reuse these tables later.
