@@ -1,6 +1,7 @@
 """Fixtures shared by the workspaces API tests."""
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -15,10 +16,13 @@ from app.modules.identity.contract import (
     NotAuthenticatedError,
     current_user,
 )
+from app.modules.identity.models import User
 from app.modules.workspaces.contract import MemberStatus, WorkspaceRole
 from app.modules.workspaces.models import WorkspaceMember
 from app.shared.database import get_session
+from app.shared.mail import get_mailer
 from tests.factories import create_workspace
+from tests.fakes.mailer import FakeMailer
 
 
 class Actor:
@@ -35,7 +39,14 @@ def actor() -> Actor:
 
 
 @pytest.fixture
-async def client(db_session: AsyncSession, actor: Actor) -> AsyncIterator[AsyncClient]:
+def mailer() -> FakeMailer:
+    return FakeMailer()
+
+
+@pytest.fixture
+async def client(
+    db_session: AsyncSession, actor: Actor, mailer: FakeMailer
+) -> AsyncIterator[AsyncClient]:
     app = create_app()
     real_commit = db_session.commit
 
@@ -55,20 +66,32 @@ async def client(db_session: AsyncSession, actor: Actor) -> AsyncIterator[AsyncC
 
     app.dependency_overrides[get_session] = _session
     app.dependency_overrides[current_user] = _user
+    app.dependency_overrides[get_mailer] = lambda: mailer
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as test_client:
         yield test_client
 
 
-async def new_user(session: AsyncSession, name: str = "Someone") -> AuthenticatedUser:
+async def new_user(
+    session: AsyncSession,
+    name: str = "Someone",
+    email: str | None = None,
+    *,
+    verified: bool = False,
+) -> AuthenticatedUser:
     user = await identity.create_user(
         session,
         CreateUser(
             display_name=name,
-            email=f"{uuid4().hex[:8]}@example.com",
+            email=email or f"{uuid4().hex[:8]}@example.com",
             locale="es-AR",
             timezone="UTC",
         ),
     )
+    if verified:
+        row = await session.get(User, user.id)
+        assert row is not None
+        row.email_verified_at = datetime.now(UTC)
+        await session.flush()
     return AuthenticatedUser(user_id=user.id, session_id=uuid4())
 
 

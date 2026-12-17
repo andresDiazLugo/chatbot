@@ -36,6 +36,18 @@ async def list_users(session: AsyncSession, user_ids: Collection[UUID]) -> list[
     return [_to_info(user) for user in users]
 
 
+async def get_user_by_email(session: AsyncSession, email: str) -> UserInfo | None:
+    user = await session.scalar(select(User).where(User.email == normalize_email(email)))
+    return _to_info(user) if user else None
+
+
+async def get_verified_email(session: AsyncSession, user_id: UUID) -> str | None:
+    user = await session.get(User, user_id)
+    if user is None or user.email is None or user.email_verified_at is None:
+        return None
+    return normalize_email(user.email)
+
+
 async def get_user(session: AsyncSession, user_id: UUID) -> UserInfo | None:
     user = await session.get(User, user_id)
     return _to_info(user) if user else None

@@ -98,7 +98,14 @@ A signed-in user manages workspaces and their team over HTTP (routes in `/docs`)
 - Every active member reads. Owners and admins write. The owner never changes or leaves; an admin manages only advisors, testers and viewers. These rules live in `modules/workspaces/policy.py`.
 - Someone who is not an active member gets `404 workspace_not_found`; a member without the right gets `403 forbidden`.
 
-Invitations by email and micro-app switches come next (see `docs/superpowers/plans/2026-12-17-workspaces-members-api.md`).
+Invitations, by email:
+
+- `POST /workspaces/{id}/invitations` (owner or admin) stores an invitation for an address with a role (`ADMIN`, `ADVISOR`, `TESTER` or `VIEWER`, never `OWNER`) and emails a one-time link, `<PUBLIC_WEB_URL>/invitations#token=...`, valid 7 days. Only the SHA-256 of the token is stored. If the email cannot be sent, nothing is saved (`502 mail_failed`).
+- `GET /workspaces/{id}/invitations` lists the open ones (never the token); `DELETE .../{invitation_id}` revokes one, under the same role rules as removing a member.
+- `POST /invitations/accept` with `{"token": ...}`, signed in with the **verified email the invitation was sent to**, creates the membership with the invited role (a removed member is reactivated). An unknown, used, revoked, expired or wrong-email token is always the same `404 invitation_not_found`.
+- An address that is already a member is a `409 member_already_exists`, one with an open invitation a `409 invitation_already_exists`, and a workspace holds at most 50 open invitations (`422 too_many_invitations`).
+
+Micro-app switches come next (see `docs/superpowers/plans/2026-12-17-workspaces-members-api.md`).
 
 ### 4b. Optional: the web chat widget
 

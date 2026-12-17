@@ -13,15 +13,24 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.modules.identity.contract import CurrentUser
 from app.modules.workspaces import contract, policy
 from app.modules.workspaces.contract import (
+    AcceptInvitation,
     ChangeRole,
     CreateWorkspaceRequest,
     ForbiddenError,
+    InvitationAlreadyExistsError,
+    InvitationInfo,
+    InvitationNotFoundError,
+    InviteMember,
+    MemberAlreadyExistsError,
     MemberInfo,
     MemberNotFoundError,
+    MembershipInfo,
     SlugAlreadyTakenError,
+    TooManyInvitationsError,
     UpdateWorkspace,
     WorkspaceInfo,
     WorkspaceNotFoundError,
@@ -29,6 +38,7 @@ from app.modules.workspaces.contract import (
 )
 from app.shared.database import get_session
 from app.shared.errors import AppError
+from app.shared.mail import Mailer, MailError, get_mailer
 from app.shared.request_body import BodyTooLargeError, json_body, read_json
 
 MAX_BODY_BYTES = 16_384  # a few short fields
@@ -119,6 +129,59 @@ async def remove_member(
     return Response(status_code=204)
 
 
+@router.post(
+    "/workspaces/{workspace_id}/invitations",
+    status_code=201,
+    tags=["invitations"],
+    openapi_extra=json_body(InviteMember),
+)
+async def invite_member(
+    workspace_id: UUID,
+    request: Request,
+    session: SessionDep,
+    user: CurrentUser,
+    mailer: Annotated[Mailer, Depends(get_mailer)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> InvitationInfo:
+    actor = await policy.require_member(session, user, workspace_id, write=True)
+    data = await _body(request, InviteMember)
+    invitation = await contract.invite_member(session, mailer, settings, workspace_id, actor, data)
+    await session.commit()
+    return invitation
+
+
+@router.get("/workspaces/{workspace_id}/invitations", tags=["invitations"])
+async def list_invitations(
+    workspace_id: UUID, session: SessionDep, user: CurrentUser
+) -> list[InvitationInfo]:
+    await policy.require_member(session, user, workspace_id, write=True)
+    return await contract.list_invitations(session, workspace_id)
+
+
+@router.delete(
+    "/workspaces/{workspace_id}/invitations/{invitation_id}",
+    status_code=204,
+    tags=["invitations"],
+)
+async def revoke_invitation(
+    workspace_id: UUID, invitation_id: UUID, session: SessionDep, user: CurrentUser
+) -> Response:
+    actor = await policy.require_member(session, user, workspace_id, write=True)
+    await contract.revoke_invitation(session, workspace_id, actor, invitation_id)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.post("/invitations/accept", tags=["invitations"], openapi_extra=json_body(AcceptInvitation))
+async def accept_invitation(
+    request: Request, session: SessionDep, user: CurrentUser
+) -> MembershipInfo:
+    data = await _body(request, AcceptInvitation)
+    membership = await contract.accept_invitation(session, user.user_id, data.token)
+    await session.commit()
+    return membership
+
+
 # ------------------------------------------------------------------------ error bodies
 
 STATUS_BY_CODE: dict[str, int] = {
@@ -126,6 +189,11 @@ STATUS_BY_CODE: dict[str, int] = {
     MemberNotFoundError.code: 404,
     ForbiddenError.code: 403,
     SlugAlreadyTakenError.code: 409,
+    InvitationNotFoundError.code: 404,
+    InvitationAlreadyExistsError.code: 409,
+    MemberAlreadyExistsError.code: 409,
+    TooManyInvitationsError.code: 422,
+    MailError.code: 502,
     BodyTooLargeError.code: 413,
 }
 
@@ -145,6 +213,11 @@ def install_error_handlers(app: FastAPI) -> None:
         MemberNotFoundError,
         ForbiddenError,
         SlugAlreadyTakenError,
+        InvitationNotFoundError,
+        InvitationAlreadyExistsError,
+        MemberAlreadyExistsError,
+        TooManyInvitationsError,
+        MailError,
         BodyTooLargeError,
     ):
         app.add_exception_handler(error_class, _app_error_handler)

@@ -128,6 +128,8 @@ BODIES = {
     "workspaces-create_workspace": "CreateWorkspaceRequest",
     "workspaces-update_workspace": "UpdateWorkspace",
     "members-change_role": "ChangeRole",
+    "invitations-invite_member": "InviteMember",
+    "invitations-accept_invitation": "AcceptInvitation",
     "widget-create_visitor": "VisitorRequest",
     "widget-send_message": "MessageRequest",
 }

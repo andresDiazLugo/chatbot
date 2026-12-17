@@ -5,6 +5,7 @@ delegate to ``service``; it is imported inside each function because ``service``
 itself uses the types defined here (a top-level import would be circular).
 """
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Self
 from uuid import UUID
@@ -13,8 +14,11 @@ from zoneinfo import available_timezones
 from pydantic import Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
+from app.modules.identity.contract import MAX_EMAIL_LENGTH, is_valid_email, normalize_email
 from app.shared.contracts import Contract
 from app.shared.errors import AppError
+from app.shared.mail import Mailer
 
 
 class WorkspaceStatus(StrEnum):
@@ -52,6 +56,22 @@ class ForbiddenError(AppError):
 
 class MemberNotFoundError(AppError):
     code = "member_not_found"
+
+
+class InvitationNotFoundError(AppError):
+    code = "invitation_not_found"
+
+
+class InvitationAlreadyExistsError(AppError):
+    code = "invitation_already_exists"
+
+
+class MemberAlreadyExistsError(AppError):
+    code = "member_already_exists"
+
+
+class TooManyInvitationsError(AppError):
+    code = "too_many_invitations"
 
 
 class CreateWorkspace(Contract):
@@ -148,6 +168,41 @@ class ChangeRole(Contract):
     role: WorkspaceRole
 
 
+class InviteMember(Contract):
+    """Invite an address to join with a role (never ``OWNER``)."""
+
+    email: str = Field(max_length=MAX_EMAIL_LENGTH)
+    role: WorkspaceRole
+
+    @field_validator("email")
+    @classmethod
+    def email_must_be_valid(cls, value: str) -> str:
+        email = normalize_email(value)
+        if not is_valid_email(email):
+            raise ValueError("Invalid email")
+        return email
+
+    @field_validator("role")
+    @classmethod
+    def role_must_be_assignable(cls, value: WorkspaceRole) -> WorkspaceRole:
+        if value is WorkspaceRole.OWNER:
+            raise ValueError("A member cannot be invited as owner")
+        return value
+
+
+class AcceptInvitation(Contract):
+    token: str = Field(min_length=1, max_length=200)
+
+
+class InvitationInfo(Contract):
+    id: UUID
+    email: str
+    role: WorkspaceRole
+    invited_by_user_id: UUID
+    created_at: datetime
+    expires_at: datetime
+
+
 class CreatedWorkspace(Contract):
     workspace: WorkspaceInfo
     owner_user_id: UUID
@@ -239,3 +294,43 @@ async def remove_member(
     from app.modules.workspaces import service
 
     await service.remove_member(session, workspace_id, actor, user_id)
+
+
+async def invite_member(
+    session: AsyncSession,
+    mailer: Mailer,
+    settings: Settings,
+    workspace_id: UUID,
+    actor: MembershipInfo,
+    data: InviteMember,
+) -> InvitationInfo:
+    """Store the invitation and email the link. Raises ``ForbiddenError``,
+    ``MemberAlreadyExistsError``, ``InvitationAlreadyExistsError``, ``TooManyInvitationsError``
+    or ``MailError``; the caller commits only when this returns."""
+    from app.modules.workspaces import invitations
+
+    return await invitations.invite_member(session, mailer, settings, workspace_id, actor, data)
+
+
+async def list_invitations(session: AsyncSession, workspace_id: UUID) -> list[InvitationInfo]:
+    """The invitations that are still open (not accepted, revoked or expired)."""
+    from app.modules.workspaces import invitations
+
+    return await invitations.list_invitations(session, workspace_id)
+
+
+async def revoke_invitation(
+    session: AsyncSession, workspace_id: UUID, actor: MembershipInfo, invitation_id: UUID
+) -> None:
+    """Raises ``InvitationNotFoundError`` or ``ForbiddenError``."""
+    from app.modules.workspaces import invitations
+
+    await invitations.revoke_invitation(session, workspace_id, actor, invitation_id)
+
+
+async def accept_invitation(session: AsyncSession, user_id: UUID, token: str) -> MembershipInfo:
+    """Join the workspace the token invites to. Any token that is unknown, used, revoked,
+    expired or meant for another email raises the same ``InvitationNotFoundError``."""
+    from app.modules.workspaces import invitations
+
+    return await invitations.accept_invitation(session, user_id, token)

@@ -109,6 +109,20 @@ async def list_users(session: AsyncSession, user_ids: Collection[UUID]) -> list[
     return await service.list_users(session, user_ids)
 
 
+async def get_user_by_email(session: AsyncSession, email: str) -> UserInfo | None:
+    """The user registered with this email (any case), if there is one."""
+    from app.modules.identity import service
+
+    return await service.get_user_by_email(session, email)
+
+
+async def get_verified_email(session: AsyncSession, user_id: UUID) -> str | None:
+    """The user's email if they have verified it, else ``None``."""
+    from app.modules.identity import service
+
+    return await service.get_verified_email(session, user_id)
+
+
 async def get_user(session: AsyncSession, user_id: UUID) -> UserInfo | None:
     from app.modules.identity import service
 
