@@ -245,6 +245,14 @@ async def _abandon(
         await session.commit()
 
 
+async def cancel_analysis(
+    session_factory: SessionFactory, ticket: AnalysisTicket, deps: AnalysisDeps
+) -> None:
+    """Remove the draft of an accepted analysis whose events were never iterated (the
+    response ended first), which ``analyze_page`` cannot do because it never started."""
+    await _abandon(session_factory, ticket, "cancelled", _Usage(model=deps.model_name))
+
+
 async def analyze_page(
     session_factory: SessionFactory, ticket: AnalysisTicket, deps: AnalysisDeps
 ) -> AsyncGenerator[AnalysisEvent]:

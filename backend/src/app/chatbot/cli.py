@@ -7,12 +7,14 @@ from uuid import UUID
 
 from app.chatbot import contract
 from app.chatbot.config import ChatbotConfig
+from app.chatbot.knowledge import cli as knowledge_cli
 from app.chatbot.widget.pages import PageRule
 from app.chatbot.widget.settings import parse_settings
 from app.shared.database import get_session_factory
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    knowledge_cli.register(subparsers)
     create = subparsers.add_parser("create-chatbot", help="Create a chatbot with a first draft")
     create.add_argument("--workspace-id", required=True, type=UUID)
     create.add_argument("--name", required=True)

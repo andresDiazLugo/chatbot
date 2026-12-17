@@ -13,6 +13,8 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
 from app import models as _models  # noqa: F401  (loads every model; see app/models.py)
+from app.chatbot.knowledge.router import install_error_handlers as install_knowledge_errors
+from app.chatbot.knowledge.router import router as knowledge_router
 from app.chatbot.supervisor import open_supervisor
 from app.chatbot.whatsapp.router import router as whatsapp_router
 from app.chatbot.widget.admin_router import install_error_handlers as install_admin_errors
@@ -56,6 +58,7 @@ def create_app() -> FastAPI:
     install_identity_errors(app)
     install_widget_errors(app)
     install_admin_errors(app)
+    install_knowledge_errors(app)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     # Platform modules
@@ -66,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(whatsapp_router)
     app.include_router(widget_router)
     app.include_router(widget_admin_router)
+    app.include_router(knowledge_router)
 
     # Micro-apps
     # (none yet)

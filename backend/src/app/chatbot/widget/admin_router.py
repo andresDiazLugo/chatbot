@@ -8,9 +8,8 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chatbot import contract as chatbots
@@ -25,6 +24,7 @@ from app.chatbot.contract import (
     WebChannelInfo,
 )
 from app.chatbot.policy import ForbiddenError, WorkspaceNotFoundError
+from app.chatbot.request_body import BodyTooLargeError, read_json
 from app.chatbot.widget.pages import MAX_RULES_PER_CHANNEL, PageRule
 from app.modules.identity.contract import CurrentUser
 from app.modules.plans.contract import PlanLimitExceededError
@@ -44,27 +44,7 @@ class PageRulesBody(Contract):
 
 
 async def _body[ModelT: BaseModel](request: Request, model: type[ModelT]) -> ModelT:
-    """The JSON body as ``model``. Parsed from JSON text because the contracts are strict
-    (a list becomes a tuple, a string an enum only that way). Never echoes the input."""
-    size = request.headers.get("content-length")
-    if size is not None and size.isdigit() and int(size) > MAX_BODY_BYTES:
-        raise _TooLargeError("The request is too large")
-    raw = bytearray()
-    async for chunk in request.stream():
-        raw.extend(chunk)
-        if len(raw) > MAX_BODY_BYTES:
-            raise _TooLargeError("The request is too large")
-    try:
-        return model.model_validate_json(bytes(raw))
-    except ValidationError as error:
-        errors = [
-            {"type": e["type"], "loc": ("body", *e["loc"]), "msg": e["msg"]} for e in error.errors()
-        ]
-        raise RequestValidationError(errors) from error
-
-
-class _TooLargeError(AppError):
-    code = "body_too_large"
+    return await read_json(request, model, MAX_BODY_BYTES)
 
 
 @router.post("/chatbots/{chatbot_id}/web-channels", status_code=201)
@@ -127,7 +107,7 @@ STATUS_BY_CODE: dict[str, int] = {
     ForbiddenError.code: 403,
     PlanLimitExceededError.code: 403,
     TooManyPageRulesError.code: 422,
-    _TooLargeError.code: 413,
+    BodyTooLargeError.code: 413,
 }
 
 
@@ -149,7 +129,7 @@ def install_error_handlers(app: FastAPI) -> None:
         ForbiddenError,
         PlanLimitExceededError,
         TooManyPageRulesError,
-        _TooLargeError,
+        BodyTooLargeError,
     ):
         app.add_exception_handler(error_class, _app_error_handler)
 

@@ -1,12 +1,8 @@
 """The analysis service: the flow, the draft rule, search, isolation, limits and logs."""
 
-import json
 import logging
-from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -31,22 +27,17 @@ from app.chatbot.knowledge.contract import (
     SourceNotFoundError,
 )
 from app.chatbot.knowledge.extractor import ExtractionError
-from app.chatbot.knowledge.fetcher import FetchedPage, FetchError
+from app.chatbot.knowledge.fetcher import FetchError
 from app.chatbot.knowledge.models import KnowledgeChunk, KnowledgeSource, SourceStatus
-from app.chatbot.llm import ModelError, ModelRequest, ModelResponse
+from app.chatbot.llm import ModelError
 from app.config import Settings, get_settings
 from app.modules.workspaces import contract as workspaces
+from tests.fakes.knowledge import FILLER, PAGE, Fetch, Model, chunks_json, sessions
 
 pytestmark = pytest.mark.integration
 
 ORIGIN = "https://shop.example.com"
 URL = f"{ORIGIN}/prices"
-FILLER = "We repair bicycles and sell spare parts in the old town every day of the week. " * 4
-PAGE = (
-    "<html><head><title>Bike shop</title></head><body>"
-    f"<h2>Opening hours</h2><p>We open Monday to Friday. {FILLER}</p>"
-    f"<h2>Prices</h2><p>A repair costs 20 euros. {FILLER}</p></body></html>"
-)
 ONE_SECTION = f"<html><head><title>Shop</title></head><body><p>{FILLER}</p></body></html>"
 SETTINGS = get_settings()
 
@@ -83,49 +74,6 @@ async def world(
             session, workspace_id, chatbot.id, AddWebChannel(allowed_origins=origins)
         )
     return World(workspace_id, created.owner_user_id, chatbot.id)
-
-
-def sessions(session: AsyncSession) -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
-    @asynccontextmanager
-    async def factory() -> AsyncIterator[AsyncSession]:
-        yield session
-
-    return factory
-
-
-class Fetch:
-    def __init__(self, body: str = PAGE, error: Exception | None = None) -> None:
-        self.body, self.error = body, error
-        self.calls: list[tuple[str, tuple[str, ...], dict[str, Any]]] = []
-
-    async def __call__(self, url: str, allowed: tuple[str, ...], **options: Any) -> FetchedPage:
-        self.calls.append((url, tuple(allowed), options))
-        if self.error:
-            raise self.error
-        return FetchedPage(
-            url=url, content_type="text/html", body=self.body.encode(), charset="utf-8"
-        )
-
-
-def chunks_json(*pairs: tuple[str, str]) -> str:
-    return json.dumps({"chunks": [{"heading": h, "text": t} for h, t in pairs]})
-
-
-class Model:
-    """Answers each call with the next reply: a JSON string or an exception to raise."""
-
-    def __init__(self, *replies: str | Exception, fallback: str | None = None) -> None:
-        self.replies = list(replies)
-        self.fallback = fallback
-        self.requests: list[ModelRequest] = []
-
-    async def complete(self, request: ModelRequest) -> ModelResponse:
-        self.requests.append(request)
-        reply = self.replies.pop(0) if self.replies else self.fallback
-        assert reply is not None, "the model was asked more times than the test scripted"
-        if isinstance(reply, Exception):
-            raise reply
-        return ModelResponse(text=reply, input_tokens=1_000, output_tokens=200)
 
 
 NO_MODEL = object()
