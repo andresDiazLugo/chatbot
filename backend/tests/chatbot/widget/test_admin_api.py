@@ -34,6 +34,7 @@ class Actor:
 
     def __init__(self) -> None:
         self.user: AuthenticatedUser | None = None
+        self.commits = 0
 
 
 @pytest.fixture
@@ -44,6 +45,13 @@ def actor() -> Actor:
 @pytest.fixture
 async def client(db_session: AsyncSession, actor: Actor) -> AsyncIterator[AsyncClient]:
     app = create_app()
+    real_commit = db_session.commit
+
+    async def counting() -> None:
+        actor.commits += 1
+        await real_commit()
+
+    db_session.commit = counting  # type: ignore[method-assign]
 
     async def _session() -> AsyncIterator[AsyncSession]:
         yield db_session
@@ -432,3 +440,38 @@ async def test_dashboard_preflight_allows_patch_and_put(client: AsyncClient) -> 
         )
         assert response.status_code == 200
         assert method in response.headers["access-control-allow-methods"]
+
+
+async def test_every_write_commits_once(
+    client: AsyncClient, actor: Actor, db_session: AsyncSession
+) -> None:
+    setup = await make_setup(db_session, "adm-commit")
+    actor.user = setup.owner
+    created = await client.post(create_url(setup), json={"allowed_origins": [ORIGIN]})
+    assert created.status_code == 201, created.text
+    assert actor.commits == 1
+    channel_id = UUID(created.json()["id"])
+
+    steps = [
+        client.patch(channel_url(setup, channel_id), json={"allowed_origins": [ORIGIN]}),
+        client.post(channel_url(setup, channel_id, "/rotate-key")),
+        client.put(channel_url(setup, channel_id, "/page-rules"), json={"rules": RULES}),
+    ]
+    for step in steps:
+        before = actor.commits
+        response = await step
+        assert response.status_code == 200, response.text
+        assert actor.commits == before + 1
+
+
+async def test_reads_do_not_commit(
+    client: AsyncClient, actor: Actor, db_session: AsyncSession
+) -> None:
+    setup = await make_setup(db_session, "adm-readonly")
+    channel = await make_channel(db_session, setup)
+    actor.user = setup.owner
+
+    await client.get(channel_url(setup, channel.id))
+    await client.get(channel_url(setup, channel.id, "/page-rules"))
+
+    assert actor.commits == 0

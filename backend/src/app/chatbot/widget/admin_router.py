@@ -55,7 +55,9 @@ async def create_web_channel(
 ) -> WebChannelInfo:
     await policy.require_member(session, user, workspace_id, write=True)
     data = await _body(request, AddWebChannel)
-    return await chatbots.add_web_channel(session, workspace_id, chatbot_id, data)
+    info = await chatbots.add_web_channel(session, workspace_id, chatbot_id, data)
+    await session.commit()
+    return info
 
 
 @router.get("/web-channels/{channel_id}")
@@ -72,7 +74,9 @@ async def update_web_channel(
 ) -> WebChannelInfo:
     await policy.require_member(session, user, workspace_id, write=True)
     data = await _body(request, UpdateWebChannel)
-    return await chatbots.update_web_channel(session, workspace_id, channel_id, data)
+    info = await chatbots.update_web_channel(session, workspace_id, channel_id, data)
+    await session.commit()
+    return info
 
 
 @router.post("/web-channels/{channel_id}/rotate-key")
@@ -80,7 +84,9 @@ async def rotate_key(
     workspace_id: UUID, channel_id: UUID, session: SessionDep, user: CurrentUser
 ) -> WebChannelInfo:
     await policy.require_member(session, user, workspace_id, write=True)
-    return await chatbots.rotate_public_key(session, workspace_id, channel_id)
+    info = await chatbots.rotate_public_key(session, workspace_id, channel_id)
+    await session.commit()
+    return info
 
 
 @router.get("/web-channels/{channel_id}/page-rules")
@@ -97,7 +103,9 @@ async def replace_page_rules(
 ) -> list[PageRuleInfo]:
     await policy.require_member(session, user, workspace_id, write=True)
     body = await _body(request, PageRulesBody)
-    return await chatbots.replace_page_rules(session, workspace_id, channel_id, body.rules)
+    rules = await chatbots.replace_page_rules(session, workspace_id, channel_id, body.rules)
+    await session.commit()
+    return rules
 
 
 # ------------------------------------------------------------------------ error bodies
