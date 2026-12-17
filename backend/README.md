@@ -117,7 +117,7 @@ The dashboard uses the same service through the admin API, under `/workspaces/{i
 | `PATCH` and `DELETE /sources/{id}/chunks/{chunk_id}` | Edit or remove a chunk of the draft. |
 | `POST /sources/{id}/approve`, `POST /sources/{id}/discard-draft`, `DELETE /sources/{id}` | Make the draft the approved version, drop it, or remove the page. |
 
-To try it without spending on a model, point `LLM_BASE_URL` at any OpenAI-compatible server and serve a test page locally. Pages on `localhost` and other internal addresses are fetched only when `ENVIRONMENT=local`. Use `http://127.0.0.1:<port>` and register that exact origin in a web channel: the fetcher connects to the first address a name resolves to, so `localhost` can pick `::1` while a test server listens on IPv4 only.
+To try it without spending on a model, point `LLM_BASE_URL` at any OpenAI-compatible server and serve a test page locally. Pages on `localhost` and other internal addresses are fetched only when `ENVIRONMENT=local`. `localhost` works: if its first address (for example `::1`) refuses the connection, the fetcher tries the next checked one (`127.0.0.1`). Register the exact origin you serve the page from in a web channel.
 
 ### Management commands
 

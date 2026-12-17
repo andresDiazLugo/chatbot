@@ -160,6 +160,121 @@ async def test_the_connection_is_pinned_to_the_address_that_was_checked() -> Non
     assert request.headers["user-agent"].startswith("MicroHubBot/")
 
 
+SECOND_IP = "93.184.216.35"
+V6_IP = "2606:2800:220:1:248:1893:25c8:1946"
+
+
+def unreachable(*dead: str, error: type[httpx.TransportError] = httpx.ConnectError) -> Handler:
+    """A handler that refuses connections to the ``dead`` addresses and answers elsewhere."""
+
+    def handler(request: httpx.Request) -> httpx.Response | None:
+        if request.url.host in dead:
+            raise error("connection refused", request=request)
+        return None
+
+    return handler
+
+
+async def test_the_next_checked_address_is_tried_when_the_first_refuses() -> None:
+    fakes = Fakes(unreachable(V6_IP), addresses={"allowed.example.com": [V6_IP, PUBLIC_IP]})
+
+    page = await fetch(f"{ORIGIN}/prices", fakes)
+
+    assert page.body == b"<p>hello</p>"
+    assert [request.url.host for request in fakes.requests] == [V6_IP, PUBLIC_IP]
+    assert fakes.resolved == [("allowed.example.com", 443)]
+    for request in fakes.requests:  # every attempt keeps the Host header and the path
+        assert request.headers["host"] == "allowed.example.com"
+        assert request.url.path == "/prices"
+
+
+async def test_the_next_address_is_tried_when_the_first_times_out() -> None:
+    fakes = Fakes(
+        unreachable(PUBLIC_IP, error=httpx.ConnectTimeout),
+        addresses={"allowed.example.com": [PUBLIC_IP, SECOND_IP]},
+    )
+
+    page = await fetch(f"{ORIGIN}/", fakes)
+
+    assert page.body == b"<p>hello</p>"
+    assert [request.url.host for request in fakes.requests] == [PUBLIC_IP, SECOND_IP]
+
+
+async def test_a_host_whose_addresses_all_refuse_is_a_failed_fetch() -> None:
+    fakes = Fakes(
+        unreachable(PUBLIC_IP, SECOND_IP),
+        addresses={"allowed.example.com": [PUBLIC_IP, SECOND_IP]},
+    )
+
+    await refused(f"{ORIGIN}/", "fetch_failed", fakes)
+
+    assert [request.url.host for request in fakes.requests] == [PUBLIC_IP, SECOND_IP]
+
+
+async def test_an_http_answer_from_the_first_address_is_final() -> None:
+    fakes = Fakes(
+        lambda request: httpx.Response(500),
+        addresses={"allowed.example.com": [PUBLIC_IP, SECOND_IP]},
+    )
+
+    await refused(f"{ORIGIN}/", "fetch_failed", fakes)
+
+    assert [request.url.host for request in fakes.requests] == [PUBLIC_IP]
+
+
+async def test_a_non_public_address_anywhere_in_the_list_is_refused_without_connecting() -> None:
+    for addresses in (["10.0.0.5", PUBLIC_IP], [PUBLIC_IP, "10.0.0.5"], [PUBLIC_IP, "::1"]):
+        fakes = Fakes(addresses={"allowed.example.com": addresses})
+
+        await refused(f"{ORIGIN}/", "url_not_allowed", fakes)
+
+        assert fakes.requests == []
+
+
+async def test_loopback_addresses_are_all_tried_when_loopback_is_allowed() -> None:
+    fakes = Fakes(unreachable("::1"), addresses={"allowed.example.com": ["::1", "127.0.0.1"]})
+
+    page = await fetch(f"{ORIGIN}/", fakes, allow_loopback=True)
+
+    assert page.body == b"<p>hello</p>"
+    assert [request.url.host for request in fakes.requests] == ["::1", "127.0.0.1"]
+
+
+async def test_a_redirect_is_followed_from_the_address_that_answered() -> None:
+    def handler(request: httpx.Request) -> httpx.Response | None:
+        if request.url.host == V6_IP:
+            raise httpx.ConnectError("no route", request=request)
+        if request.url.path == "/old":
+            return httpx.Response(302, headers={"location": "/new"})
+        return None
+
+    fakes = Fakes(handler, addresses={"allowed.example.com": [V6_IP, PUBLIC_IP]})
+
+    page = await fetch(f"{ORIGIN}/old", fakes)
+
+    assert page.url == f"{ORIGIN}/new"
+    assert fakes.resolved == [("allowed.example.com", 443)] * 2  # re-checked on each hop
+
+
+async def test_the_overall_timeout_covers_every_attempt() -> None:
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.04)
+        raise httpx.ConnectError("no route", request=request)
+
+    fakes = Fakes(addresses={"allowed.example.com": [PUBLIC_IP, SECOND_IP, "93.184.216.36"]})
+    with pytest.raises(FetchError) as error:
+        await fetch_page(
+            f"{ORIGIN}/",
+            (ORIGIN,),
+            allow_loopback=False,
+            timeout_seconds=0.06,
+            max_bytes=1000,
+            resolver=fakes.resolver,
+            transport=httpx.MockTransport(slow),
+        )
+    assert error.value.code == "fetch_failed"
+
+
 async def test_a_redirect_inside_the_allowed_origin_is_followed_and_checked_again() -> None:
     def handler(request: httpx.Request) -> httpx.Response | None:
         if request.url.path == "/old":

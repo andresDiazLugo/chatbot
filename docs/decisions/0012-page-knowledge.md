@@ -33,6 +33,6 @@ Tenants should not retype their website into the chatbot. A model can read a pag
 
 ## Known limits
 
-- **One address per fetch.** The fetcher checks every address a host resolves to, but connects to the first. A host whose first address is unreachable from the server (for example an IPv6 record with no route) fails with `fetch_failed`. Trying the next checked address is a small change when it shows up.
+- **Addresses are tried in order.** The fetcher checks every address a host resolves to before any connection, then tries them in the order the resolver gave. A connection that is refused, unreachable or times out moves on to the next checked address; an HTTP answer, or a failure after connecting, is final. Every attempt is pinned to its own address with the host as SNI, and all attempts share the one total time limit. If none connects, the fetch fails with `fetch_failed`.
 - **Long analyses.** `analysis_started_at` is not renewed, so an analysis that runs past the 5 minutes can be replaced by a second one of the same page. The first then ends as cancelled; chunks it wrote in between are not searchable and go away with the page.
 - **Cost is recorded, not capped.** Each source stores its tokens and cost; the limits are analyses per hour and pages per plan.

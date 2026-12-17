@@ -4,8 +4,9 @@ The URL comes from a person and the page from the internet, so this is the one p
 analyzer that can be turned against our own network. Rules, all enforced here in code:
 
 * the page's origin must be one the chatbot's web channels already allow (exact match);
-* the host is resolved once per hop, every address must be public, and the connection goes
-  to that address, so a second lookup cannot swap it for an internal one (DNS rebinding);
+* the host is resolved once per hop, every address must be public, and each connection goes
+  to one of those checked addresses, so a second lookup cannot swap it for an internal one
+  (DNS rebinding). If an address cannot be connected to, the next checked one is tried;
 * redirects are followed by hand and every hop passes the same checks;
 * a total time limit, a byte limit counted while streaming, and only HTML or plain text;
 * no cookies and no credentials are ever sent.
@@ -15,7 +16,8 @@ import asyncio
 import ipaddress
 import re
 import socket
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
@@ -154,6 +156,40 @@ async def fetch_page(
         raise FetchError("fetch_failed", "The page could not be downloaded") from None
 
 
+@asynccontextmanager
+async def _connect(
+    addresses: Sequence[str],
+    scheme: str,
+    host: str,
+    port: int,
+    target: str,
+    headers: dict[str, str],
+    transport: httpx.AsyncBaseTransport | None,
+) -> AsyncIterator[httpx.Response]:
+    """Stream the page from the first of the already-checked ``addresses`` that accepts a
+    connection. Each attempt is pinned to that one address, with the host as SNI. Only a
+    failed connection (refused, unreachable, timed out) moves on to the next address; an HTTP
+    answer, or a failure after connecting, is final."""
+    async with httpx.AsyncClient(
+        transport=transport, follow_redirects=False, trust_env=False
+    ) as client:
+        for address in addresses:
+            ip = f"[{address}]" if ":" in address else address
+            pinned = f"{scheme}://{ip}:{port}{target}"
+            async with AsyncExitStack() as stack:
+                try:
+                    response = await stack.enter_async_context(
+                        client.stream(
+                            "GET", pinned, headers=headers, extensions={"sni_hostname": host}
+                        )
+                    )
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    continue
+                yield response
+                return
+    raise FetchError("fetch_failed", "The page could not be reached")
+
+
 async def _follow(
     url: str,
     allowed_origins: Sequence[str],
@@ -171,8 +207,6 @@ async def _follow(
             is_public_address(address, allow_loopback=allow_loopback) for address in addresses
         ):
             raise _refuse("This site resolves to an address that cannot be analyzed")
-        ip = f"[{addresses[0]}]" if ":" in addresses[0] else addresses[0]
-        pinned = f"{scheme}://{ip}:{port}{target}"
         host_header = host if ":" not in host else f"[{host}]"
         default_port = 443 if scheme == "https" else 80
         if port != default_port:
@@ -183,14 +217,7 @@ async def _follow(
             "Accept": "text/html, text/plain;q=0.9",
             "Accept-Encoding": "identity",
         }
-        async with (
-            httpx.AsyncClient(
-                transport=transport, follow_redirects=False, trust_env=False
-            ) as client,
-            client.stream(
-                "GET", pinned, headers=headers, extensions={"sni_hostname": host}
-            ) as response,
-        ):
+        async with _connect(addresses, scheme, host, port, target, headers, transport) as response:
             if response.status_code in REDIRECTS:
                 location = response.headers.get("location")
                 if not location:
