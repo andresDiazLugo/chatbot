@@ -66,3 +66,38 @@ def test_empty_instructions_are_rejected() -> None:
 def test_temperature_out_of_range_is_rejected() -> None:
     with pytest.raises(ValidationError):
         ChatbotConfig.model_validate_json('{"instructions": "x", "model": {"temperature": 3}}')
+
+
+def test_a_config_with_only_a_section_is_valid() -> None:
+    config = ChatbotConfig.model_validate({"prompt": {"role": "Shop assistant."}})
+
+    assert config.instructions == ""
+    assert config.prompt.role == "Shop assistant."
+
+
+def test_a_config_with_no_text_at_all_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="at least one"):
+        ChatbotConfig.model_validate({})
+    with pytest.raises(ValidationError, match="at least one"):
+        ChatbotConfig.model_validate({"instructions": "", "prompt": {"role": ""}})
+
+
+def test_a_stored_config_without_prompt_still_validates() -> None:
+    config = ChatbotConfig.model_validate_json('{"instructions": "Old text."}')
+
+    assert config.prompt.role == ""
+
+
+@pytest.mark.parametrize(
+    ("section", "limit"), [("role", 1000), ("tone", 500), ("business", 3000), ("rules", 2000)]
+)
+def test_section_length_limits(section: str, limit: int) -> None:
+    ChatbotConfig.model_validate({"prompt": {section: "x" * limit}})
+
+    with pytest.raises(ValidationError):
+        ChatbotConfig.model_validate({"prompt": {section: "x" * (limit + 1)}})
+
+
+def test_an_unknown_section_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        ChatbotConfig.model_validate({"instructions": "x", "prompt": {"mood": "calm"}})

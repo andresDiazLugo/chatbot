@@ -8,10 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chatbot import contract as chatbots
 from app.chatbot import registry
-from app.chatbot.config import ChatbotConfig
+from app.chatbot.config import ChatbotConfig, PromptSections
 from app.chatbot.contract import ChannelType, CreateChatbot
 from app.chatbot.knowledge.tool import KNOWLEDGE_MANIFEST
 from app.chatbot.llm import ModelError, ModelRequest, ModelResponse, ToolCall
+from app.chatbot.prompt import render_system_prompt
 from app.chatbot.registry import ManifestRegistry
 from app.chatbot.responder import ReplyContext
 from app.chatbot.supervisor import SupervisorResponder
@@ -130,6 +131,25 @@ async def test_plain_answer_with_instructions_and_usage(db_session: AsyncSession
     assert await event_types(db_session, ctx) == [
         ("llm.request.completed", {"model": "gpt-6-luna", "input_tokens": 100, "output_tokens": 10})
     ]
+
+
+async def test_the_system_message_is_the_rendered_sections(db_session: AsyncSession) -> None:
+    workspace_id = (await create_workspace(db_session, "sup-sections")).workspace.id
+    config = ChatbotConfig(
+        instructions="Extra.",
+        prompt=PromptSections(role="Shop assistant.", rules="Be brief."),
+    )
+    chatbot = await chatbots.create_chatbot(
+        db_session, workspace_id, CreateChatbot(name="Bot", config=config)
+    )
+    await chatbots.publish_draft(db_session, workspace_id, chatbot.id)
+    model = ScriptedModel(answer("Hi"))
+    ctx = await context(db_session, workspace_id, chatbot.id, "Hello", workspace_id)
+
+    await responder(model).respond(db_session, ctx)
+
+    assert model.requests[0].messages[0].content == render_system_prompt(config)
+    assert "## Role\nShop assistant." in (model.requests[0].messages[0].content or "")
 
 
 async def test_allowed_tool_runs_and_its_result_goes_back_to_the_model(

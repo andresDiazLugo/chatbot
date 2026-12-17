@@ -134,7 +134,8 @@ async def list_versions(args: argparse.Namespace) -> str:
         versions = await contract.list_versions(session, args.workspace_id, args.chatbot_id)
     lines = []
     for version in versions:
-        preview = " ".join(version.config.instructions.split())
+        first = version.config.prompt.role or version.config.instructions
+        preview = " ".join(first.split())
         if len(preview) > 60:
             preview = preview[:57] + "..."
         lines.append(

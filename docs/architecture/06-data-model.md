@@ -61,7 +61,7 @@ erDiagram
         uuid workspace_id FK
         uuid chatbot_id FK
         int version_number
-        jsonb config "instructions, model, enabled tools, identity policy"
+        jsonb config "prompt sections, instructions, model, enabled tools, identity policy"
         text state "DRAFT | PUBLISHED | RETIRED"
         uuid created_by_user_id "nullable"
         timestamptz published_at "nullable"

@@ -68,6 +68,8 @@ Build prompts from separate, versionable layers:
 2. **Workspace/tenant instructions:** workspace identity, tone, preferences, and workspace-specific policies.
 3. **Assistant instructions:** assistant purpose and behavior.
 4. **Micro-app instructions:** domain-specific guidance for scheduling, finance, etc.
+
+The assistant's own layer (3) is built from fixed sections that the platform defines: `role`, `tone`, `business` and `rules`, always in that order and under fixed titles, followed by the optional free-form `instructions` of the configuration. The tenant writes only the text of each section; a section that contains a title of its own cannot move or hide another one. A chatbot that uses no section sends its `instructions` unchanged. Like every prompt, this is not a security boundary: tools, identity levels and channels are enforced in code.
 5. **Runtime context:** authenticated user, workspace, channel, contact, conversation state, and permitted capabilities.
 
 Do not merge all configuration into one unstructured prompt string. Keep provenance and versions for each layer.

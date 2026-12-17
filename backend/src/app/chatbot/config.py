@@ -30,11 +30,33 @@ class IdentityPolicy(Contract):
     )
 
 
+class PromptSections(Contract):
+    """The fixed parts of a chatbot's prompt. The platform decides which sections exist, their
+    order and their titles; the tenant only writes the text of each one."""
+
+    role: str = Field(default="", max_length=1000, description="Who the bot is and what it is for")
+    tone: str = Field(default="", max_length=500, description="How it speaks")
+    business: str = Field(
+        default="", max_length=3000, description="What the business does and what the bot must know"
+    )
+    rules: str = Field(default="", max_length=2000, description="What it must and must not do")
+
+
 class ChatbotConfig(Contract):
-    instructions: str = Field(min_length=1, max_length=8000)
+    prompt: PromptSections = PromptSections()
+    instructions: str = Field(
+        default="", max_length=8000, description="Additional free-form instructions"
+    )
     model: ModelSettings = ModelSettings()
     enabled_tools: tuple[ToolName, ...] = ()
     identity: IdentityPolicy = IdentityPolicy()
+
+    @model_validator(mode="after")
+    def has_some_text(self) -> Self:
+        texts = (self.instructions, *self.prompt.model_dump().values())
+        if not any(text.strip() for text in texts):
+            raise ValueError("The prompt needs at least one section or instructions with text")
+        return self
 
     @model_validator(mode="after")
     def tools_are_consistent(self) -> Self:

@@ -33,6 +33,7 @@ from app.chatbot.llm import (
 )
 from app.chatbot.manifests import ToolContext, ToolSpec
 from app.chatbot.openai_model import OpenAIChatModel
+from app.chatbot.prompt import render_system_prompt
 from app.chatbot.responder import Reply, ReplyContext
 from app.config import Settings
 from app.modules.executions import contract as executions
@@ -178,7 +179,7 @@ class SupervisorResponder:
             request = ModelRequest(
                 model=run.model_name,
                 messages=(
-                    ModelMessage(role="system", content=run.config.instructions),
+                    ModelMessage(role="system", content=render_system_prompt(run.config)),
                     *_page_messages(run.context.page_context),
                     *self._history(state["messages"]),
                 ),
