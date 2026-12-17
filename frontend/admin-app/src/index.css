@@ -1,0 +1,222 @@
+@import "tailwindcss";
+@source "../../shared";
+
+/* Design tokens from the repository design system. */
+@theme {
+  --color-brand-purple: #5865f2;
+  --color-brand-purple-hover: #4751da;
+  --color-brand-purple-active: #3e42b2;
+  --color-accent-cyan: #00b0f4;
+  --color-accent-green: #35ed7e;
+  --color-accent-green-hover: #2fd471;
+  --color-accent-green-active: #28ba62;
+  --color-purple-muted: #798df9;
+  --color-discord-black: #060a0b;
+  --color-surface-dark: #202024;
+  --color-surface-dark-secondary: #23272a;
+  --color-surface-dark-tertiary: #2c2f33;
+  --color-surface-dark-quaternary: #28282c;
+  --color-neutral-white: #ffffff;
+  --color-neutral-light: #f7f7f7;
+  --color-neutral-medium: #a1a1a5;
+  --color-neutral-dark: #727377;
+  --color-neutral-border: #e1e1e5;
+  --color-neutral-charcoal: #333333;
+  --color-border-gray: #99aab5;
+
+  --font-display: Abcgintodiscord, ui-sans-serif, system-ui, sans-serif;
+  --font-display-nord: Abcgintodiscordnord, ui-sans-serif, system-ui, sans-serif;
+  --font-body: "ABC Ginto Normal", "gg sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "gg sans", ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: 72px;
+  --text-display--line-height: 64.8px;
+  --text-heading-1-lg: 56px;
+  --text-heading-1-lg--line-height: 48px;
+  --text-heading-1-md: 37.8px;
+  --text-heading-1-md--line-height: 42px;
+  --text-heading-2-lg: 48px;
+  --text-heading-2-lg--line-height: 48px;
+  --text-heading-2-md: 22px;
+  --text-heading-2-md--line-height: 17.6px;
+  --text-heading-2-sm: 16.8px;
+  --text-heading-2-sm--line-height: 25.2px;
+  --text-heading-3: 36px;
+  --text-heading-3--line-height: 36px;
+  --text-heading-ui: 14.7px;
+  --text-heading-ui--line-height: 21px;
+  --text-body-lg: 20px;
+  --text-body-lg--line-height: 26px;
+  --text-body: 16.8px;
+  --text-body--line-height: 25.2px;
+  --text-body-emphasis: 16px;
+  --text-body-emphasis--line-height: 19.2px;
+  --text-button: 16px;
+  --text-button--line-height: 24px;
+  --text-button-sm: 14.7px;
+  --text-button-sm--line-height: 25.2px;
+  --text-input: 14px;
+  --text-input--line-height: 20px;
+  --text-caption: 14px;
+  --text-caption--line-height: 20px;
+
+  --spacing-18: 4.5rem;
+  --spacing-30: 7.5rem;
+  --spacing-45: 11.25rem;
+  --spacing-120: 30rem;
+
+  --radius-sharp: 0;
+  --radius-subtle: 8px;
+  --radius-standard: 12px;
+  --radius-icon: 14px;
+  --radius-extra: 16px;
+  --radius-very: 48px;
+  --radius-maximum: 104px;
+
+  --shadow-elevation-1: 0 0 0 2px rgb(0 0 0 / 5%);
+  --shadow-elevation-2: 0 0 0 1px rgb(113 113 122 / 30%);
+  --shadow-elevation-3: 0 1px 2px 0 rgb(0 0 0 / 5%);
+
+  --z-base: 1;
+  --z-lifted: 4;
+  --z-sticky: 6;
+  --z-dropdown: 10;
+  --z-modal: 20;
+  --z-toast: 30;
+
+  --breakpoint-mobile: 320px;
+  --breakpoint-tablet: 480px;
+  --breakpoint-small-desktop: 768px;
+  --breakpoint-desktop: 1024px;
+  --breakpoint-large-desktop: 1200px;
+  --ease-out-expressive: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root {
+  font-family: var(--font-body);
+  color: var(--color-discord-black);
+  background: var(--color-neutral-light);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; background: var(--color-neutral-light); }
+
+button, a, input, textarea, select {
+  transition: color 160ms var(--ease-out-expressive), background-color 160ms var(--ease-out-expressive),
+    border-color 160ms var(--ease-out-expressive), box-shadow 160ms var(--ease-out-expressive),
+    opacity 160ms var(--ease-out-expressive);
+}
+
+:focus-visible { outline: 3px solid rgb(88 101 242 / 25%); outline-offset: 2px; }
+
+.toast-surface {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 220ms var(--ease-out-expressive), transform 220ms var(--ease-out-expressive);
+}
+
+.toast-surface[data-state='closed'] {
+  opacity: 0;
+  transform: translateY(-100%) scale(0.97);
+  transition-duration: 160ms;
+}
+
+@starting-style {
+  .toast-surface {
+    opacity: 0;
+    transform: translateY(-100%) scale(0.97);
+  }
+}
+
+.loader-grid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-brand-purple);
+}
+
+.loader-grid--contrast-light {
+  --loader-grid-primary: var(--color-neutral-white);
+  --loader-grid-secondary: var(--color-accent-cyan);
+  --loader-grid-tertiary: var(--color-accent-green);
+  --loader-grid-quaternary: var(--color-neutral-white);
+}
+
+.loader-grid--contrast-dark {
+  --loader-grid-primary: var(--color-discord-black);
+  --loader-grid-secondary: var(--color-brand-purple);
+  --loader-grid-tertiary: var(--color-accent-cyan);
+  --loader-grid-quaternary: var(--color-brand-purple);
+}
+
+.loader-grid__spinner {
+  position: relative;
+  display: block;
+  width: 2.5em;
+  height: 2.5em;
+  transform: rotate(165deg);
+}
+
+.loader-grid__before,
+.loader-grid__after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  content: "";
+  transform: translate(-50%, -50%);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-duration: 2.5s;
+}
+
+.loader-grid__before {
+  width: 0.5em;
+  height: 0.5em;
+  animation-name: loader-grid-before;
+  box-shadow: 1em -0.5em 0 color-mix(in srgb, var(--loader-grid-primary, var(--color-brand-purple)) 75%, transparent), -1em 0.5em 0 color-mix(in srgb, var(--loader-grid-secondary, var(--color-accent-cyan)) 75%, transparent);
+}
+
+.loader-grid__after {
+  width: 0.5em;
+  height: 0.5em;
+  animation-name: loader-grid-after;
+  box-shadow: 0.5em 1em 0 color-mix(in srgb, var(--loader-grid-tertiary, var(--color-accent-green)) 75%, transparent), -0.5em -1em 0 color-mix(in srgb, var(--loader-grid-quaternary, var(--color-purple-muted)) 75%, transparent);
+}
+
+@keyframes loader-grid-before {
+  0% { width: 0.5em; box-shadow: 1em -0.5em 0 color-mix(in srgb, var(--loader-grid-primary, var(--color-brand-purple)) 75%, transparent), -1em 0.5em 0 color-mix(in srgb, var(--loader-grid-secondary, var(--color-accent-cyan)) 75%, transparent); }
+  35% { width: 2.5em; box-shadow: 0 -0.5em 0 color-mix(in srgb, var(--loader-grid-primary, var(--color-brand-purple)) 75%, transparent), 0 0.5em 0 color-mix(in srgb, var(--loader-grid-secondary, var(--color-accent-cyan)) 75%, transparent); }
+  70% { width: 0.5em; box-shadow: -1em -0.5em 0 color-mix(in srgb, var(--loader-grid-primary, var(--color-brand-purple)) 75%, transparent), 1em 0.5em 0 color-mix(in srgb, var(--loader-grid-secondary, var(--color-accent-cyan)) 75%, transparent); }
+  100% { box-shadow: 1em -0.5em 0 color-mix(in srgb, var(--loader-grid-primary, var(--color-brand-purple)) 75%, transparent), -1em 0.5em 0 color-mix(in srgb, var(--loader-grid-secondary, var(--color-accent-cyan)) 75%, transparent); }
+}
+
+@keyframes loader-grid-after {
+  0% { height: 0.5em; box-shadow: 0.5em 1em 0 color-mix(in srgb, var(--loader-grid-tertiary, var(--color-accent-green)) 75%, transparent), -0.5em -1em 0 color-mix(in srgb, var(--loader-grid-quaternary, var(--color-purple-muted)) 75%, transparent); }
+  35% { height: 2.5em; box-shadow: 0.5em 0 0 color-mix(in srgb, var(--loader-grid-tertiary, var(--color-accent-green)) 75%, transparent), -0.5em 0 0 color-mix(in srgb, var(--loader-grid-quaternary, var(--color-purple-muted)) 75%, transparent); }
+  70% { height: 0.5em; box-shadow: 0.5em -1em 0 color-mix(in srgb, var(--loader-grid-tertiary, var(--color-accent-green)) 75%, transparent), -0.5em 1em 0 color-mix(in srgb, var(--loader-grid-quaternary, var(--color-purple-muted)) 75%, transparent); }
+  100% { box-shadow: 0.5em 1em 0 color-mix(in srgb, var(--loader-grid-tertiary, var(--color-accent-green)) 75%, transparent), -0.5em -1em 0 color-mix(in srgb, var(--loader-grid-quaternary, var(--color-purple-muted)) 75%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .loader-grid__before,
+  .loader-grid__after {
+    animation: none;
+  }
+
+  .toast-surface,
+  .toast-surface[data-state='closed'] {
+    transform: none;
+  }
+}

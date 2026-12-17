@@ -1,0 +1,13 @@
+{
+  "name": "@microhub/shared-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@types/react": "^19.2.0",
+    "axios": "^1.13.0",
+    "clsx": "^2.1.1",
+    "react": "^19.2.0",
+    "tailwind-merge": "^3.4.0"
+  }
+}

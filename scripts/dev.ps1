@@ -6,7 +6,7 @@
 
 param(
     [int]$ApiPort = 8000,
-    [string]$Pnpm = "pnpm"
+    [string]$Pnpm = "pnpm.cmd"
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,8 +19,8 @@ if (-not (Test-Path "backend/.env")) {
 docker compose up -d --wait postgres mailpit
 if ($LASTEXITCODE -ne 0) { throw "Docker could not start PostgreSQL and Mailpit. Is Docker Desktop running?" }
 
-if (-not (Test-Path "dashboard-app/node_modules")) {
-    & $Pnpm --dir dashboard-app install --frozen-lockfile
+if (-not (Test-Path "frontend/node_modules")) {
+    & $Pnpm --dir frontend install --frozen-lockfile
     if ($LASTEXITCODE -ne 0) { throw "pnpm install failed" }
 }
 
@@ -28,15 +28,19 @@ $ApiUrl = "http://localhost:$ApiPort"
 $env:VITE_API_URL = $ApiUrl
 $backend = Start-Process uv -ArgumentList "run", "uvicorn", "app.main:app", "--reload", "--port", "$ApiPort" `
     -WorkingDirectory "backend" -NoNewWindow -PassThru
-$dashboard = Start-Process $Pnpm -ArgumentList "dev" `
-    -WorkingDirectory "dashboard-app" -NoNewWindow -PassThru
+$frontends = Start-Process $Pnpm -ArgumentList "dev" `
+    -WorkingDirectory "frontend" -NoNewWindow -PassThru
 
-Write-Host "API: $ApiUrl   Dashboard: http://localhost:5173   Mailpit: http://localhost:8025   (Ctrl+C stops both)"
+Write-Host "API: $ApiUrl   Frontends: http://localhost:5173 y http://localhost:5174   Mailpit: http://localhost:8025   (Ctrl+C stops todo)"
 try {
-    Wait-Process -Id $backend.Id, $dashboard.Id -Any
+    while (-not $backend.HasExited -and -not $frontends.HasExited) {
+        Start-Sleep -Seconds 1
+        $backend.Refresh()
+        $frontends.Refresh()
+    }
 }
 finally {
-    foreach ($process in $backend, $dashboard) {
+    foreach ($process in $backend, $frontends) {
         if ($process -and -not $process.HasExited) { taskkill /PID $process.Id /T /F | Out-Null }
     }
 }
