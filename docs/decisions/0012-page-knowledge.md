@@ -30,3 +30,9 @@ Tenants should not retype their website into the chatbot. A model can read a pag
 - The tool registry gains a built-in tool that is offered when a chatbot has approved knowledge, without being listed in `enabled_tools`. The code decides this once per reply and checks it again when the model calls the tool; no chatbot configuration can add or remove the tool (`unknown_tools` still rejects `knowledge.search` there), and what it returns is data in a JSON string that cannot change the tools or their permissions.
 - The `context_source` value `ANALYZED` planned for page rules is not used; manual page context stays as it is.
 - The hand-written FAQ ("business knowledge" in the product definition) can reuse these tables later.
+
+## Known limits
+
+- **One address per fetch.** The fetcher checks every address a host resolves to, but connects to the first. A host whose first address is unreachable from the server (for example an IPv6 record with no route) fails with `fetch_failed`. Trying the next checked address is a small change when it shows up.
+- **Long analyses.** `analysis_started_at` is not renewed, so an analysis that runs past the 5 minutes can be replaced by a second one of the same page. The first then ends as cancelled; chunks it wrote in between are not searchable and go away with the page.
+- **Cost is recorded, not capped.** Each source stores its tokens and cost; the limits are analyses per hour and pages per plan.

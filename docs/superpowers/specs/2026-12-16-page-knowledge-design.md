@@ -1,6 +1,6 @@
 # Page knowledge (AI page analyzer): design
 
-Status: draft for approval. Project 2 of 2 (project 1 is the [web chat widget](2026-12-16-web-chat-widget-design.md), already shipped).
+Status: implemented (pull requests #73 to #85; decisions in [ADR-0012](../../decisions/0012-page-knowledge.md)). Project 2 of 2 (project 1 is the [web chat widget](2026-12-16-web-chat-widget-design.md), already shipped).
 Builds on [ADR-0008](../../decisions/0008-chatbot-platform-core.md) (tools and the manifest registry), [ADR-0009](../../decisions/0009-llm-provider.md) (the model provider) and [ADR-0011](../../decisions/0011-web-chat-widget.md).
 
 ## Intent

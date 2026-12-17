@@ -96,6 +96,29 @@ cd ../widget/examples && python3 -m http.server 5500   # in another terminal
 
 Put the key in `widget/examples/index.html` (`data-key`) and open <http://localhost:5500>. A request whose `Origin` is not allowed is refused, so the page must be served from the origin you registered. The dashboard manages the same things through the admin API under `/workspaces/{id}/…web-channels` (OWNER and ADMIN write, other active members read). Without a build, `/widget/v1/widget.js` answers `404 widget_not_built`.
 
+### 4c. Optional: page knowledge
+
+A tenant gives the URL of one of their pages, a model reads it, and the tenant reviews what it learned before the chatbot may use it ([design](../docs/superpowers/specs/2026-12-16-page-knowledge-design.md), [ADR-0012](../docs/decisions/0012-page-knowledge.md)). It needs a model (`OPENAI_API_KEY`, see above), a chatbot with a web channel, and a page on one of that channel's origins:
+
+```bash
+uv run python -m app.cli analyze-page --workspace-id <id> --chatbot-id <id> --user-id <owner or admin id> --url https://shop.example.com/prices
+#    prints each step as it happens and saves the result as a DRAFT
+uv run python -m app.cli approve-knowledge --workspace-id <id> --chatbot-id <id> --user-id <id> --source-id <id>
+```
+
+Until it is approved the chatbot knows nothing of the page. Once approved, the chatbot gets a `knowledge.search` tool by itself (it is not part of its configuration) and looks things up by what the visitor asks, from any page. Analyzing a page again keeps the approved version answering until the new draft is approved.
+
+The dashboard uses the same service through the admin API, under `/workspaces/{id}/chatbots/{id}/knowledge` (OWNER and ADMIN write, other active members read):
+
+| Route | What it does |
+|---|---|
+| `POST /analyze` with `{"url": "..."}` | Streams the analysis as server-sent events: `started`, `fetching`, `fetched`, `reading`, `section`, `chunk`, `done` (or `error`). Closing the connection cancels it and removes the draft. A refused address, a limit or an analysis already running answer a normal JSON error before streaming. |
+| `GET /sources`, `GET /sources/{id}` | The pages, with their approved and draft chunks. |
+| `PATCH` and `DELETE /sources/{id}/chunks/{chunk_id}` | Edit or remove a chunk of the draft. |
+| `POST /sources/{id}/approve`, `POST /sources/{id}/discard-draft`, `DELETE /sources/{id}` | Make the draft the approved version, drop it, or remove the page. |
+
+To try it without spending on a model, point `LLM_BASE_URL` at any OpenAI-compatible server and serve a test page locally. Pages on `localhost` and other internal addresses are fetched only when `ENVIRONMENT=local`. Use `http://127.0.0.1:<port>` and register that exact origin in a web channel: the fetcher connects to the first address a name resolves to, so `localhost` can pick `::1` while a test server listens on IPv4 only.
+
 ### Management commands
 
 Tenants are created from the command line. Pass `--owner-email`: without an email the owner cannot log in. Then give the owner a password with `set-password` (see [Authentication](#authentication)).
@@ -138,6 +161,9 @@ Each module registers its commands in its own `cli.py`; `app/cli.py` lists them.
 | `LLM_MODEL` | No | Default model when a chatbot version sets none. Default `gpt-6-luna`. |
 | `LLM_BASE_URL` | No | Another OpenAI-compatible endpoint. Default: OpenAI. |
 | `LLM_TIMEOUT_SECONDS` | No | Timeout per model call. Default `30`. |
+| `KNOWLEDGE_ANALYSES_PER_HOUR` | No | Page analyses per workspace per hour. Default `20`. |
+| `KNOWLEDGE_FETCH_TIMEOUT_SECONDS`, `KNOWLEDGE_MAX_PAGE_BYTES` | No | Time and size limits when downloading a page. Defaults `10` and `2097152`. |
+| `KNOWLEDGE_MAX_SECTIONS` | No | Sections of a page the model reads (the rest is skipped). Default `8`, up to `20`. |
 | `WIDGET_DIST_DIR` | No | Where the built `widget.js` is. Default `../widget/dist`. |
 | `WIDGET_REPLY_TIMEOUT_SECONDS` | No | How long the web chat waits for a reply before answering with a fixed message. Default `25`. |
 | `WIDGET_IP_PER_MINUTE`, `WIDGET_VISITOR_PER_MINUTE` | No | Web chat requests per client IP (default `120`) and messages per visitor (default `15`), per minute. |

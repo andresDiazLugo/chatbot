@@ -62,7 +62,7 @@ Outcome: from WhatsApp we book, confirm, and complete an appointment, and see th
 Outcome: a script tag on any test page talks to the same chatbot, with the look and behavior the tenant chose. Designed in two projects: the [widget channel](superpowers/specs/2026-12-16-web-chat-widget-design.md), then page knowledge (an AI analyzer that fills the per-page context).
 
 - [x] `WEB_WIDGET` channel: public key, allowed origins, rate and size limits; public API, admin API and the `widget/` script ([ADR-0011](decisions/0011-web-chat-widget.md)). Try it locally with the [backend README](../backend/README.md#4b-optional-the-web-chat-widget).
-- [ ] Page knowledge: the AI analyzer that fills the per-page context (its own design).
+- [x] Page knowledge: an AI analyzer reads a page, the tenant reviews and approves what it learned, and the chatbot finds it by topic with a `knowledge.search` tool ([design](superpowers/specs/2026-12-16-page-knowledge-design.md), [ADR-0012](decisions/0012-page-knowledge.md)). Try it with the [backend README](../backend/README.md#4c-optional-page-knowledge).
 - Streaming responses (SSE).
 - Identity policy: `ANONYMOUS`, `DECLARED`, and `VERIFIED` through a tenant-signed token.
 - `API` channel with hashed API keys for tenants who build their own interface.
