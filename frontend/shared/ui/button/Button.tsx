@@ -12,7 +12,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-purple text-neutral-white hover:bg-brand-purple-hover active:bg-brand-purple-active',
+  primary: 'bg-brand-purple !text-neutral-white hover:bg-brand-purple-hover active:bg-brand-purple-active',
   secondary: 'bg-accent-green text-discord-black hover:bg-accent-green-hover active:bg-accent-green-active',
   outline: 'border border-brand-purple bg-transparent text-brand-purple hover:bg-brand-purple/10',
   ghost: 'bg-transparent text-neutral-charcoal hover:bg-neutral-light hover:text-brand-purple',
@@ -45,7 +45,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 font-body font-medium shadow-elevation-2 transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-expressive focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-purple/20 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
+        'inline-flex items-center justify-center gap-2 font-body font-medium shadow-elevation-2 transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-expressive focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-purple/20 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 [&>svg]:block [&>svg]:shrink-0',
         variantClasses[variant],
         sizeClasses[size],
         className,

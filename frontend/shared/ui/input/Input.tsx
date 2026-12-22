@@ -1,4 +1,6 @@
-import { forwardRef, useId, type InputHTMLAttributes } from 'react';
+import { forwardRef, useId, useState, type InputHTMLAttributes } from 'react';
+import { FiEye, FiEyeOff } from 'react-icons/fi';
+import type { IconType } from 'react-icons';
 import { cn } from '@shared/lib/utils';
 import { Label } from '../label';
 
@@ -12,6 +14,7 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   variant?: InputVariant;
   inputSize?: InputSize;
   wrapperClassName?: string;
+  icon?: IconType;
 }
 
 const variantClasses: Record<InputVariant, string> = {
@@ -38,10 +41,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     wrapperClassName,
     disabled,
     required,
+    icon: Icon,
+    type = 'text',
     ...props
   },
   ref,
 ) {
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const isPassword = type === 'password';
+  const inputType = isPassword && isPasswordVisible ? 'text' : type;
   const generatedId = useId();
   const id = providedId ?? generatedId;
   const hintId = `${id}-hint`;
@@ -53,22 +61,39 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {label && (
         <Label htmlFor={id} required={required}>{label}</Label>
       )}
-      <input
+      <div className="relative">
+        {Icon && <Icon aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-medium" />}
+        <input
         ref={ref}
         id={id}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
         disabled={disabled}
         required={required}
+        type={inputType}
         className={cn(
           'w-full rounded-standard border font-sans text-neutral-charcoal outline-none transition-[background-color,border-color,box-shadow,color] duration-150 ease-out-expressive placeholder:text-neutral-medium focus:ring-4 focus:ring-brand-purple/10 disabled:cursor-not-allowed disabled:opacity-50',
           variantClasses[variant],
           sizeClasses[inputSize],
-          error && 'border-red-500 focus:border-red-500 focus:ring-red-500/10',
+          Icon && 'pl-11',
+          isPassword && 'pr-11',
+          error && '!border-red-500 focus:!border-red-500 focus:ring-red-500/10',
           className,
         )}
         {...props}
-      />
+        />
+        {isPassword && (
+          <button
+            type="button"
+            className="auth-password-toggle absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-subtle text-neutral-medium hover:bg-neutral-light hover:text-neutral-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+            aria-label={isPasswordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            aria-pressed={isPasswordVisible}
+          >
+            {isPasswordVisible ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+          </button>
+        )}
+      </div>
       {error ? (
         <p id={errorId} role="alert" className="font-sans text-caption text-red-600">
           {error}
