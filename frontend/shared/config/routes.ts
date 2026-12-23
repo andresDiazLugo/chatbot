@@ -1,5 +1,7 @@
 export const routes = {
-  products: '/',
+  dashboard: '/dashboard',
+  summary: '/dashboard/summary',
+  products: '/dashboard/products',
   components: '/components',
   login: '/login',
   register: '/register',

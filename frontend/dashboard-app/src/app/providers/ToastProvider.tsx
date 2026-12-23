@@ -37,14 +37,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={item.id}
             defaultOpen
             duration={4500}
-            className={cn('toast-surface group flex w-full items-start gap-4 rounded-standard border p-4 shadow-elevation-3 sm:max-w-md', variantClasses[item.variant])}
-            onOpenChange={(open) => { if (!open) setItems((current) => current.filter((toast) => toast.id !== item.id)); }}
+            className={cn(
+              'toast-surface group flex w-full items-start gap-4 rounded-standard border p-4 shadow-elevation-3 sm:max-w-md',
+              variantClasses[item.variant],
+            )}
+            onOpenChange={(open) => {
+              if (!open) setItems((current) => current.filter((toast) => toast.id !== item.id));
+            }}
           >
             <div className="grid flex-1 gap-1">
-              <ToastPrimitive.Title className="font-body text-heading-ui font-bold">{item.title}</ToastPrimitive.Title>
-              {item.description && <ToastPrimitive.Description className="font-sans text-caption opacity-80">{item.description}</ToastPrimitive.Description>}
+              <ToastPrimitive.Title className="font-body text-heading-ui font-bold">
+                {item.title}
+              </ToastPrimitive.Title>
+              {item.description && (
+                <ToastPrimitive.Description className="font-sans text-caption opacity-80">
+                  {item.description}
+                </ToastPrimitive.Description>
+              )}
             </div>
-            <ToastPrimitive.Close className="rounded-subtle px-2 py-1 font-sans text-caption opacity-60 hover:opacity-100" aria-label="Close notification">×</ToastPrimitive.Close>
+            <ToastPrimitive.Close
+              className="rounded-subtle px-2 py-1 font-sans text-caption opacity-60 hover:opacity-100"
+              aria-label="Close notification"
+            >
+              ×
+            </ToastPrimitive.Close>
           </ToastPrimitive.Root>
         ))}
         <ToastPrimitive.Viewport className="fixed right-4 top-4 z-toast flex w-[calc(100%-2rem)] max-w-md flex-col gap-3 outline-none" />

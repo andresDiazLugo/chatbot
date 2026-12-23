@@ -9,17 +9,19 @@ export function AuthenticationPageLayout({ children }: PropsWithChildren) {
       !page ||
       !window.matchMedia('(hover: hover) and (pointer: fine)').matches ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) return;
+    )
+      return;
 
     const orbits = Array.from(page.querySelectorAll<HTMLElement>('.auth-orbit'));
-    const measureOrbits = () => orbits.map((orbit) => {
-      const bounds = orbit.getBoundingClientRect();
-      return {
-        centerX: bounds.left + bounds.width / 2,
-        centerY: bounds.top + bounds.height / 2,
-        radius: bounds.width / 2,
-      };
-    });
+    const measureOrbits = () =>
+      orbits.map((orbit) => {
+        const bounds = orbit.getBoundingClientRect();
+        return {
+          centerX: bounds.left + bounds.width / 2,
+          centerY: bounds.top + bounds.height / 2,
+          radius: bounds.width / 2,
+        };
+      });
     let orbitMetrics = measureOrbits();
     const lastScales = new Float32Array(orbits.length).fill(1);
     let frame: number | null = null;

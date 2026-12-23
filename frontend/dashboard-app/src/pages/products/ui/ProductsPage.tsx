@@ -6,7 +6,9 @@ export function ProductsPage() {
       <div className="mx-auto max-w-large-desktop">
         <nav aria-label="Breadcrumb" className="mb-8 text-caption text-neutral-dark">
           <span className="font-medium text-brand-purple">Dashboard</span>
-          <span className="mx-2" aria-hidden="true">/</span>
+          <span className="mx-2" aria-hidden="true">
+            /
+          </span>
           <span>Products</span>
         </nav>
 
@@ -26,7 +28,9 @@ export function ProductsPage() {
             type="button"
             className="inline-flex min-h-12 items-center justify-center rounded-standard bg-brand-purple px-6 py-3 font-body text-button font-medium text-neutral-white shadow-elevation-2 hover:bg-brand-purple-hover active:bg-brand-purple-active disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span className="mr-2 text-xl leading-none" aria-hidden="true">+</span>
+            <span className="mr-2 text-xl leading-none" aria-hidden="true">
+              +
+            </span>
             Add product
           </button>
         </header>

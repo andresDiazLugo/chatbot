@@ -21,7 +21,9 @@ export function OrganizationHeader() {
       </SidebarTrigger>
       <div className="min-w-0">
         <p className="font-sans text-caption text-neutral-dark">Espacio de trabajo</p>
-        <p className="truncate font-body text-button font-semibold text-discord-black">Mi organizacion</p>
+        <p className="truncate font-body text-button font-semibold text-discord-black">
+          Mi organizacion
+        </p>
       </div>
     </header>
   );

@@ -4,9 +4,13 @@ export function ProductTable() {
       <div className="flex flex-col gap-4 border-b border-neutral-border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <h2 className="font-body text-heading-2-md font-bold text-discord-black">All products</h2>
-          <p className="mt-1 font-sans text-caption text-neutral-dark">0 products in this organization</p>
+          <p className="mt-1 font-sans text-caption text-neutral-dark">
+            0 products in this organization
+          </p>
         </div>
-        <label className="sr-only" htmlFor="product-search">Search products</label>
+        <label className="sr-only" htmlFor="product-search">
+          Search products
+        </label>
         <input
           id="product-search"
           type="search"
@@ -16,10 +20,15 @@ export function ProductTable() {
       </div>
 
       <div className="flex min-h-64 flex-col items-center justify-center px-6 py-12 text-center">
-        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-very bg-brand-purple/10 text-3xl text-brand-purple" aria-hidden="true">
+        <div
+          className="mb-5 flex h-16 w-16 items-center justify-center rounded-very bg-brand-purple/10 text-3xl text-brand-purple"
+          aria-hidden="true"
+        >
           ✦
         </div>
-        <h3 className="font-display text-heading-2-sm font-semibold text-discord-black">No products yet</h3>
+        <h3 className="font-display text-heading-2-sm font-semibold text-discord-black">
+          No products yet
+        </h3>
         <p className="mt-2 max-w-md font-sans text-body text-neutral-dark">
           Add your first product to start building your organization catalog.
         </p>

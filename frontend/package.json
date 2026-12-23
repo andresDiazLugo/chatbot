@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "pnpm --parallel --filter microhub-dashboard --filter microhub-admin run dev",
-    "lint": "pnpm --parallel --filter microhub-dashboard --filter microhub-admin run lint"
+    "lint": "pnpm --parallel --filter microhub-dashboard --filter microhub-admin run lint",
+    "format": "pnpm --filter microhub-dashboard run format"
   },
   "packageManager": "pnpm@12.4.2"
 }
