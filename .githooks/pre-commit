@@ -6,6 +6,9 @@ repo_root="$(git rev-parse --show-toplevel)"
 echo "Running frontend builds before commit..."
 cd "$repo_root/frontend"
 
+echo "Formatting dashboard files..."
+pnpm.cmd --filter microhub-dashboard format
+
 pnpm.cmd --filter microhub-dashboard lint
 pnpm.cmd --filter microhub-admin lint
 pnpm.cmd --filter microhub-dashboard build
