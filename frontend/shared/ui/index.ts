@@ -10,3 +10,4 @@ export { Label } from './label';
 export type { LabelProps, LabelSize, LabelVariant } from './label';
 export { LoaderGrid } from './loader-grid';
 export type { LoaderGridProps, LoaderGridSize, LoaderGridTone } from './loader-grid';
+export * from './sidebar';
